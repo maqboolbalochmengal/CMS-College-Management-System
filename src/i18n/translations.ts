@@ -158,6 +158,13 @@ export interface TranslationPack {
   smCancel: string;
   smDelete: string;
   smConfirmDelete: string;
+  smBatchDeleteSelected: string;
+  smBatchDeleting: string;
+  batchSelectAll: string;
+  batchClearSelection: string;
+  batchSelectedCount: string;
+  batchDeleteConfirmPrompt: string;
+  batchDeleteSuccess: string;
   smEmptyTitle: string;
   smEmptyDesc: string;
   smNeedProgramNotice: string;
@@ -719,7 +726,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     stageModuleTitle: 'Scheduled for Next Build Stage',
     stageModuleDesc:
       'This module layout and its Firestore security rules + schema collections are already provisioned in Stage 1. Full interactive workflows will be built in the upcoming stage once you verify Stage 1.',
-    plannedStage2: 'Stage 2: BS Programs, Semesters, Subjects, Admissions, Student & Teacher Management',
+    plannedStage2: 'Stage 2: BS Programs, Semesters, Subjects, Student & Teacher Management',
     plannedStage3: 'Stage 3: Teacher Class Lists, Attendance Tracking, Exams, Marks Entry & Result Submission',
     plannedStage4: 'Stage 4: Official CGPA Engine, Printable Bilingual Transcripts & Institutional Reports',
     inviteFormTitle: 'Pre-Approve User Role by Email',
@@ -788,6 +795,13 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     smCancel: 'Cancel',
     smDelete: 'Delete',
     smConfirmDelete: 'Confirm Delete',
+    smBatchDeleteSelected: 'Delete Selected',
+    smBatchDeleting: 'Deleting...',
+    batchSelectAll: 'Select All',
+    batchClearSelection: 'Clear Selection',
+    batchSelectedCount: 'selected',
+    batchDeleteConfirmPrompt: 'Permanently delete selected records?',
+    batchDeleteSuccess: 'Selected records deleted successfully',
     smEmptyTitle: 'No student records found',
     smEmptyDesc: 'Add your first BS student to permanently store their roll number, program, semester, and academic standing in Firestore.',
     smNeedProgramNotice: 'At least one BS Program is required before registering students.',
@@ -1114,16 +1128,16 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     trnGradingLegend: 'Grading Scale (4.00): A (85%+) = 4.00 · A- (80-84%) = 3.70 · B+ (75-79%) = 3.30 · B (70-74%) = 3.00 · B- (65-69%) = 2.70 · C+ (60-64%) = 2.30 · C (55-59%) = 2.00 · C- (50-54%) = 1.70 · D (40-49%) = 1.00 · F (<40%) = 0.00',
     trnControllerSign: 'Controller of Examinations',
     trnPrincipalSign: 'Principal / Dean of Studies',
-    trnNoStudentsDesc: 'No BS student records exist yet. Enroll students in Student Management or Admissions first.',
+    trnNoStudentsDesc: 'No BS student records exist yet. Enroll students in Student Management first.',
     trnNoMarksDesc: 'No graded examination marks are available for this transcript scope yet.',
     repTitle: 'Institutional Reports & Analytics',
-    repSubtitle: 'Executive college analytics covering BS program enrollment strength, 75% attendance compliance, grade distributions, admissions funnel, and faculty teaching workload.',
+    repSubtitle: 'Executive college analytics covering BS program enrollment strength, 75% attendance compliance, grade distributions, and faculty teaching workload.',
     repExportCsv: 'Export CSV',
     repPrintReport: 'Print Report',
     repTabPrograms: 'Programs & Cohorts',
     repTabAttendance: 'Attendance Compliance',
     repTabResults: 'Grades & Probation',
-    repTabAdmissionsFaculty: 'Admissions & Faculty',
+    repTabAdmissionsFaculty: 'Faculty Workload',
     repKpiActiveStudents: 'Active BS Students',
     repKpiOverallAttendance: 'Overall Attendance Rate',
     repKpiAdmissionConversion: 'Admission Enrollment Rate',
@@ -1334,7 +1348,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     stageModuleTitle: 'اگلے مرحلے کے لیے شیڈول',
     stageModuleDesc:
       'اس ماڈیول کا لے آؤٹ، فائرسٹور ڈیٹا بیس اسکیما اور سیکیورٹی قواعد مرحلہ 1 میں تیار کر دیے گئے ہیں۔ مرحلہ 1 کی جانچ کے بعد اگلے مرحلے میں اس کے مکمل افعال شامل کیے جائیں گے۔',
-    plannedStage2: 'مرحلہ 2: بی ایس پروگرام، سمسٹرز، مضامین، داخلے، طلباء اور اساتذہ کا انتظام',
+    plannedStage2: 'مرحلہ 2: بی ایس پروگرام، سمسٹرز، مضامین، طلباء اور اساتذہ کا انتظام',
     plannedStage3: 'مرحلہ 3: کلاس فہرستیں، حاضری، امتحانات، نمبروں کا اندراج اور نتائج',
     plannedStage4: 'مرحلہ 4: سرکاری سی جی پی اے، پرنٹ ایبل ٹرانسکرپٹ اور رپورٹس',
     inviteFormTitle: 'ای میل کے ذریعے صارف کا کردار پہلے سے منظور کریں',
@@ -1403,6 +1417,13 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     smCancel: 'منسوخ کریں',
     smDelete: 'حذف کریں',
     smConfirmDelete: 'حذف کی تصدیق',
+    smBatchDeleteSelected: 'منتخب کردہ حذف کریں',
+    smBatchDeleting: 'حذف ہو رہا ہے...',
+    batchSelectAll: 'سب منتخب کریں',
+    batchClearSelection: 'انتخاب ختم کریں',
+    batchSelectedCount: 'منتخب شدہ',
+    batchDeleteConfirmPrompt: 'کیا آپ منتخب کردہ ریکارڈز مستقل طور پر حذف کرنا چاہتے ہیں؟',
+    batchDeleteSuccess: 'منتخب کردہ ریکارڈز کامیابی سے حذف ہو گئے',
     smEmptyTitle: 'کوئی طالب علم ریکارڈ موجود نہیں',
     smEmptyDesc: 'فائرسٹور میں رول نمبر، پروگرام، سمسٹر اور تعلیمی حیثیت محفوظ کرنے کے لیے پہلا بی ایس طالب علم شامل کریں۔',
     smNeedProgramNotice: 'طلباء کے اندراج سے پہلے کم از کم ایک بی ایس پروگرام کا ہونا ضروری ہے۔',
@@ -1732,13 +1753,13 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     trnNoStudentsDesc: 'ابھی کوئی بی ایس طالب علم ریکارڈ موجود نہیں۔ پہلے طلباء کے ریکارڈ شامل کریں۔',
     trnNoMarksDesc: 'اس ٹرانسکرپٹ کے لیے ابھی کوئی شائع شدہ یا درج شدہ امتحانی نتائج موجود نہیں۔',
     repTitle: 'ادارہ جاتی رپورٹس اور تجزیات',
-    repSubtitle: 'بی ایس پروگرام طلباء کی تعداد، 75% حاضری کی پابندی، گریڈ کی تقسیم، داخلہ میرٹ اور اساتذہ کے تدریسی بوجھ کی مکمل رپورٹس۔',
+    repSubtitle: 'بی ایس پروگرام طلباء کی تعداد، 75% حاضری کی پابندی، گریڈ کی تقسیم اور اساتذہ کے تدریسی بوجھ کی مکمل رپورٹس۔',
     repExportCsv: 'CSV برآمد کریں',
     repPrintReport: 'رپورٹ پرنٹ کریں',
     repTabPrograms: 'پروگرام اور بیچز',
     repTabAttendance: 'حاضری کی پابندی',
     repTabResults: 'گریڈز اور پروبیشن',
-    repTabAdmissionsFaculty: 'داخلے اور اساتذہ',
+    repTabAdmissionsFaculty: 'اساتذہ کا تدریسی بوجھ',
     repKpiActiveStudents: 'فعال بی ایس طلباء',
     repKpiOverallAttendance: 'مجموعی حاضری تناسب',
     repKpiAdmissionConversion: 'داخلہ منظوری تناسب',

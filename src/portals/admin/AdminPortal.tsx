@@ -15,7 +15,6 @@ import {
   Settings,
   ShieldCheck,
   UserCheck,
-  UserPlus,
   UserX,
   Users,
 } from 'lucide-react';
@@ -25,7 +24,6 @@ import {StudentManagementView} from './StudentManagementView';
 import {TeacherManagementView} from './TeacherManagementView';
 import {ProgramsSemestersView} from './ProgramsSemestersView';
 import {SubjectsManagementView} from './SubjectsManagementView';
-import {AdmissionsManagementView} from './AdmissionsManagementView';
 import {ExaminationsManagementView} from './ExaminationsManagementView';
 import {AttendanceWorkspace} from '../../components/AttendanceWorkspace';
 import {MarksEntryWorkspace} from '../../components/MarksEntryWorkspace';
@@ -106,7 +104,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     programs: 0,
     students: 0,
     teachers: 0,
-    admissions: 0,
     exams: 0,
   });
   const [programs, setPrograms] = useState<BSProgram[]>([]);
@@ -487,7 +484,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     {id: 'teachers', label: t.navTeachers, icon: Users},
     {id: 'programs', label: t.navPrograms, icon: BookOpen},
     {id: 'subjects', label: t.navSubjects, icon: ClipboardList},
-    {id: 'admissions', label: t.navAdmissions, icon: UserPlus},
     {id: 'exams', label: t.navExams, icon: FileSpreadsheet},
     {id: 'attendance', label: t.navAttendance, icon: CalendarCheck},
     {id: 'marks', label: t.navMarksEntry, icon: ClipboardEdit},
@@ -525,13 +521,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         {[
           {label: t.kpiTotalUsers, value: counts.users},
           {label: t.kpiBsPrograms, value: counts.programs},
           {label: t.kpiEnrolledStudents, value: counts.students},
           {label: t.kpiFacultyMembers, value: counts.teachers},
-          {label: t.kpiAdmissions, value: counts.admissions},
           {label: t.kpiScheduledExams, value: counts.exams},
         ].map((metric) => (
           <div key={metric.label} className="rounded-xl border border-slate-200 bg-white p-4">
@@ -1208,18 +1203,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           language={language}
           programs={programs}
           usersList={usersList}
-          onInitializePrograms={handleInitializeStructure}
-          onDataChanged={loadAdminData}
-        />
-      )}
-      {activeSection === 'admissions' && (
-        <AdmissionsManagementView
-          t={t}
-          language={language}
-          adminUid={userProfile.uid}
-          programs={programs}
-          usersList={usersList}
-          defaultBatch={collegeSettings?.currentAcademicSession || 'Fall 2026'}
           onInitializePrograms={handleInitializeStructure}
           onDataChanged={loadAdminData}
         />

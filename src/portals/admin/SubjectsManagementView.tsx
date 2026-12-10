@@ -15,6 +15,7 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   assignSubjectTeacher,
   batchCreateSubjects,
+  batchDeleteSubjects,
   createSubject,
   deleteSubject,
   listAllSubjectsAdmin,
@@ -136,6 +137,10 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [selectedSubjectIds, setSelectedSubjectIds] = useState<Set<string>>(new Set());
+  const [confirmBatchDelete, setConfirmBatchDelete] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
+  const [batchDeleteError, setBatchDeleteError] = useState<string | null>(null);
   const [initProgramsBusy, setInitProgramsBusy] = useState(false);
   const [assigningSubjectId, setAssigningSubjectId] = useState<string | null>(null);
   const [bannerSuccess, setBannerSuccess] = useState<string | null>(null);
@@ -168,6 +173,18 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    setSelectedSubjectIds((prev) => {
+      if (prev.size === 0) return prev;
+      const validIds = new Set(subjects.map((sub) => sub.id));
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) next.add(id);
+      });
+      return next.size === prev.size ? prev : next;
+    });
+  }, [subjects]);
 
   const programMap = useMemo(() => {
     const map = new Map<string, BSProgram>();
@@ -284,6 +301,37 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
       );
     });
   }, [subjects, searchTerm, programFilter, semesterFilter, statusFilter, instructorMap]);
+
+  const allFilteredSelected =
+    filteredSubjects.length > 0 &&
+    filteredSubjects.every((sub) => selectedSubjectIds.has(sub.id));
+  const someFilteredSelected =
+    filteredSubjects.some((sub) => selectedSubjectIds.has(sub.id)) && !allFilteredSelected;
+
+  const toggleSelectAllFiltered = () => {
+    setConfirmBatchDelete(false);
+    setBatchDeleteError(null);
+    setSelectedSubjectIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        for (const sub of filteredSubjects) next.delete(sub.id);
+      } else {
+        for (const sub of filteredSubjects) next.add(sub.id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSubjectSelection = (subjectId: string) => {
+    setConfirmBatchDelete(false);
+    setBatchDeleteError(null);
+    setSelectedSubjectIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(subjectId)) next.delete(subjectId);
+      else next.add(subjectId);
+      return next;
+    });
+  };
 
   const summary = useMemo(() => {
     let active = 0;
@@ -650,6 +698,26 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
     }
   };
 
+  const handleBatchDelete = async () => {
+    if (selectedSubjectIds.size === 0) return;
+    setBatchDeleting(true);
+    setBatchDeleteError(null);
+    try {
+      const deletedCount = await batchDeleteSubjects(Array.from(selectedSubjectIds));
+      setSelectedSubjectIds(new Set());
+      setConfirmBatchDelete(false);
+      setBannerSuccess(`${t.batchDeleteSuccess} (${deletedCount})`);
+      await loadData();
+      await onDataChanged();
+    } catch (err) {
+      setBatchDeleteError(
+        err instanceof Error ? err.message : 'Failed to delete selected subjects.',
+      );
+    } finally {
+      setBatchDeleting(false);
+    }
+  };
+
   const handleQuickInitPrograms = async () => {
     setInitProgramsBusy(true);
     try {
@@ -795,6 +863,69 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
         </div>
       </div>
 
+      {/* Bulk Selection Action Bar */}
+      {selectedSubjectIds.size > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="font-semibold text-red-900 tabular-nums">
+              {selectedSubjectIds.size} {t.batchSelectedCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSubjectIds(new Set());
+                setConfirmBatchDelete(false);
+                setBatchDeleteError(null);
+              }}
+              className="text-xs font-medium text-slate-700 hover:underline cursor-pointer"
+            >
+              {t.batchClearSelection}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {batchDeleteError && (
+              <span className="text-xs text-red-700 font-medium">{batchDeleteError}</span>
+            )}
+            {confirmBatchDelete ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-red-900">
+                  {t.batchDeleteConfirmPrompt}
+                </span>
+                <button
+                  type="button"
+                  disabled={batchDeleting}
+                  onClick={() => void handleBatchDelete()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{batchDeleting ? t.smBatchDeleting : t.smConfirmDelete}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={batchDeleting}
+                  onClick={() => setConfirmBatchDelete(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {t.smCancel}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmBatchDelete(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-800 transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {t.smBatchDeleteSelected} ({selectedSubjectIds.size})
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Directory Table / Empty / Loading */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         {loading ? (
@@ -838,6 +969,18 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
                   <tr>
+                    <th className="w-10 px-4 py-3 text-start">
+                      <input
+                        type="checkbox"
+                        aria-label={t.batchSelectAll}
+                        checked={allFilteredSelected}
+                        ref={(el) => {
+                          if (el) el.indeterminate = someFilteredSelected;
+                        }}
+                        onChange={toggleSelectAllFiltered}
+                        className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                      />
+                    </th>
                     <th className="px-4 py-3 text-start font-medium">{t.subCode}</th>
                     <th className="px-4 py-3 text-start font-medium">{t.subTitleEn}</th>
                     <th className="px-4 py-3 text-start font-medium">{t.subProgram}</th>
@@ -853,9 +996,22 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
                     const prog = programMap.get(sub.programId);
                     const primaryTitle = language === 'ur' ? sub.titleUr : sub.titleEn;
                     const secondaryTitle = language === 'ur' ? sub.titleEn : sub.titleUr;
+                    const isSelected = selectedSubjectIds.has(sub.id);
 
                     return (
-                      <tr key={sub.id} className="hover:bg-slate-50/70">
+                      <tr
+                        key={sub.id}
+                        className={isSelected ? 'bg-teal-50/50 hover:bg-teal-50/70' : 'hover:bg-slate-50/70'}
+                      >
+                        <td className="w-10 px-4 py-3">
+                          <input
+                            type="checkbox"
+                            aria-label={`${sub.code} ${primaryTitle}`}
+                            checked={isSelected}
+                            onChange={() => toggleSubjectSelection(sub.id)}
+                            className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                          />
+                        </td>
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-teal-800 whitespace-nowrap">
                           {sub.code}
                         </td>
@@ -948,16 +1104,45 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
 
             {/* Mobile Cards */}
             <div className="md:hidden divide-y divide-slate-200">
+              <div className="px-4 py-2.5 bg-slate-50 flex items-center justify-between text-xs text-slate-600">
+                <label className="inline-flex items-center gap-2 font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allFilteredSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = someFilteredSelected;
+                    }}
+                    onChange={toggleSelectAllFiltered}
+                    className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                  />
+                  <span>
+                    {t.batchSelectAll} ({filteredSubjects.length})
+                  </span>
+                </label>
+              </div>
               {filteredSubjects.map((sub) => {
                 const prog = programMap.get(sub.programId);
+                const isSelected = selectedSubjectIds.has(sub.id);
                 return (
-                  <div key={sub.id} className="p-4 space-y-2.5">
+                  <div
+                    key={sub.id}
+                    className={`p-4 space-y-2.5 ${isSelected ? 'bg-teal-50/50' : ''}`}
+                  >
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-mono text-xs font-semibold text-teal-800">{sub.code}</p>
-                        <h3 className="text-sm font-semibold text-slate-900">
-                          {language === 'ur' ? sub.titleUr : sub.titleEn}
-                        </h3>
+                      <div className="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`${sub.code} ${language === 'ur' ? sub.titleUr : sub.titleEn}`}
+                          checked={isSelected}
+                          onChange={() => toggleSubjectSelection(sub.id)}
+                          className="mt-1 h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer shrink-0"
+                        />
+                        <div>
+                          <p className="font-mono text-xs font-semibold text-teal-800">{sub.code}</p>
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            {language === 'ur' ? sub.titleUr : sub.titleEn}
+                          </h3>
+                        </div>
                       </div>
                       <span
                         className={`text-xs font-semibold ${

@@ -1,6 +1,5 @@
 import {BarChart3, Download, Printer} from 'lucide-react';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {listAdmissions} from '../../firebase/admissionService';
 import {listAllAttendanceAdmin} from '../../firebase/attendanceService';
 import {
   listAllEnrollmentsAdmin,
@@ -13,7 +12,6 @@ import {listTeachers} from '../../firebase/teacherService';
 import {TranslationPack} from '../../i18n/translations';
 import {
   AcademicSemester,
-  AdmissionRecord,
   AttendanceRecord,
   BSProgram,
   CollegeSettings,
@@ -35,7 +33,7 @@ interface InstitutionalReportsViewProps {
   collegeSettings: CollegeSettings | null;
 }
 
-type ReportTab = 'programs' | 'attendance' | 'results' | 'admissions_faculty';
+type ReportTab = 'programs' | 'attendance' | 'results' | 'faculty';
 
 function escapeCsvCell(value: string | number): string {
   const str = String(value ?? '');
@@ -76,7 +74,6 @@ export const InstitutionalReportsView: React.FC<InstitutionalReportsViewProps> =
 
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [teachers, setTeachers] = useState<TeacherRecord[]>([]);
-  const [admissions, setAdmissions] = useState<AdmissionRecord[]>([]);
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
   const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
@@ -89,10 +86,9 @@ export const InstitutionalReportsView: React.FC<InstitutionalReportsViewProps> =
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [stus, tchs, adms, subs, enrs, att, exms, mrks] = await Promise.all([
+      const [stus, tchs, subs, enrs, att, exms, mrks] = await Promise.all([
         listStudents(),
         listTeachers(),
-        listAdmissions(),
         listAllSubjectsAdmin(),
         listAllEnrollmentsAdmin(),
         listAllAttendanceAdmin(),
@@ -101,7 +97,6 @@ export const InstitutionalReportsView: React.FC<InstitutionalReportsViewProps> =
       ]);
       setStudents(stus);
       setTeachers(tchs);
-      setAdmissions(adms);
       setSubjects(subs);
       setEnrollments(enrs);
       setAttendance(att);
@@ -168,21 +163,14 @@ export const InstitutionalReportsView: React.FC<InstitutionalReportsViewProps> =
     const attended = attendance.filter((a) => a.status !== 'absent').length;
     const attRate = totalAtt > 0 ? Math.round((attended / totalAtt) * 100) : 0;
 
-    const totalAdm = admissions.length;
-    const enrolledAdm = admissions.filter((a) => a.status === 'enrolled').length;
-    const admRate = totalAdm > 0 ? Math.round((enrolledAdm / totalAdm) * 100) : 0;
-
     return {
       activeStudents,
       totalStudents: students.length,
       avgCgpa,
       attRate,
       totalAtt,
-      admRate,
-      enrolledAdm,
-      totalAdm,
     };
-  }, [students, cgpaLedger, attendance, admissions]);
+  }, [students, cgpaLedger, attendance]);
 
   // Tab 1: Programs & Cohorts Report
   const programRows = useMemo(() => {
@@ -290,35 +278,7 @@ export const InstitutionalReportsView: React.FC<InstitutionalReportsViewProps> =
     [cgpaLedger],
   );
 
-  // Tab 4: Admissions Funnel & Faculty Workload
-  const admissionsFunnelRows = useMemo(() => {
-    return programs.map((prog) => {
-      const list = admissions.filter((a) => a.programId === prog.id);
-      const total = list.length;
-      const pendingReview = list.filter(
-        (a) => a.status === 'submitted' || a.status === 'under_review',
-      ).length;
-      const approved = list.filter((a) => a.status === 'approved').length;
-      const rejected = list.filter((a) => a.status === 'rejected').length;
-      const enrolled = list.filter((a) => a.status === 'enrolled').length;
-      const avgMerit =
-        total > 0
-          ? Math.round((list.reduce((sum, a) => sum + a.meritScore, 0) / total) * 10) / 10
-          : 0;
-      const conversionPct = total > 0 ? Math.round((enrolled / total) * 100) : 0;
-      return {
-        program: prog,
-        total,
-        pendingReview,
-        approved,
-        rejected,
-        enrolled,
-        avgMerit,
-        conversionPct,
-      };
-    });
-  }, [programs, admissions]);
-
+  // Tab 4: Faculty Workload
   const facultyWorkloadRows = useMemo(() => {
     return teachers.map((tch) => {
       const assigned = subjects.filter((s) => tch.userUid && s.teacherUid === tch.userUid);
@@ -396,17 +356,15 @@ export const InstitutionalReportsView: React.FC<InstitutionalReportsViewProps> =
     }
 
     downloadCsvFile(
-      `admissions-funnel-${dateStamp}.csv`,
-      ['Program Code', 'Applications', 'Pending Review', 'Approved', 'Rejected', 'Enrolled', 'Avg Merit %', 'Enrolled %'],
-      admissionsFunnelRows.map((r) => [
-        r.program.code,
-        r.total,
-        r.pendingReview,
-        r.approved,
-        r.rejected,
-        r.enrolled,
-        `${r.avgMerit}%`,
-        `${r.conversionPct}%`,
+      `faculty-workload-${dateStamp}.csv`,
+      ['Employee Code', 'Full Name', 'Department', 'Courses', 'Total Credits', 'Roster Students'],
+      facultyWorkloadRows.map((r) => [
+        r.teacher.employeeCode,
+        r.teacher.fullName,
+        r.teacher.department || '',
+        r.coursesCount,
+        r.credits,
+        r.rosterSize,
       ]),
     );
   };
@@ -460,7 +418,7 @@ export const InstitutionalReportsView: React.FC<InstitutionalReportsViewProps> =
       )}
 
       {/* Executive KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-xs text-slate-500">{t.repKpiActiveStudents}</p>
           <p className="mt-1.5 text-2xl font-semibold text-slate-900 tabular-nums">
@@ -487,14 +445,6 @@ export const InstitutionalReportsView: React.FC<InstitutionalReportsViewProps> =
             {loading ? '—' : `${executiveKpis.attRate}%`}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">{t.repKpiAdmissionConversion}</p>
-          <p className="mt-1.5 text-2xl font-semibold text-slate-900 tabular-nums">
-            {loading
-              ? '—'
-              : `${executiveKpis.admRate}% (${executiveKpis.enrolledAdm}/${executiveKpis.totalAdm})`}
-          </p>
-        </div>
       </div>
 
       {/* Report Tabs */}
@@ -504,7 +454,7 @@ export const InstitutionalReportsView: React.FC<InstitutionalReportsViewProps> =
             {id: 'programs', label: t.repTabPrograms},
             {id: 'attendance', label: t.repTabAttendance},
             {id: 'results', label: t.repTabResults},
-            {id: 'admissions_faculty', label: t.repTabAdmissionsFaculty},
+            {id: 'faculty', label: t.repTabAdmissionsFaculty},
           ] as Array<{id: ReportTab; label: string}>
         ).map((tab) => (
           <button
@@ -760,69 +710,8 @@ export const InstitutionalReportsView: React.FC<InstitutionalReportsViewProps> =
           </div>
         </div>
       ) : (
-        /* Tab 4: Admissions Funnel & Faculty Workload */
+        /* Tab 4: Faculty Workload */
         <div className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200">
-              <h2 className="text-sm font-semibold text-slate-900">{t.repAdmissionsFunnel}</h2>
-            </div>
-            {admissionsFunnelRows.length === 0 ? (
-              <p className="p-8 text-sm text-slate-500 text-center">{t.repNoRecordsYet}</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
-                    <tr>
-                      <th className="px-4 py-3 text-start font-medium">{t.smProgram}</th>
-                      <th className="px-4 py-3 text-end font-medium">{t.admTotalApplications}</th>
-                      <th className="px-4 py-3 text-end font-medium">{t.admUnderReviewCount}</th>
-                      <th className="px-4 py-3 text-end font-medium">{t.admApprovedCount}</th>
-                      <th className="px-4 py-3 text-end font-medium">{t.admStatusRejected}</th>
-                      <th className="px-4 py-3 text-end font-medium">{t.admEnrolledCount}</th>
-                      <th className="px-4 py-3 text-end font-medium">{t.repAvgMerit}</th>
-                      <th className="px-4 py-3 text-end font-medium">{t.repConversionRate}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {admissionsFunnelRows.map((row) => (
-                      <tr key={row.program.id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3 text-xs">
-                          <span className="font-mono font-semibold text-teal-800">
-                            {row.program.code}
-                          </span>
-                          <span className="ms-2 text-slate-700">
-                            {language === 'ur' ? row.program.nameUr : row.program.nameEn}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-end tabular-nums font-semibold">
-                          {row.total}
-                        </td>
-                        <td className="px-4 py-3 text-end tabular-nums text-slate-700">
-                          {row.pendingReview}
-                        </td>
-                        <td className="px-4 py-3 text-end tabular-nums text-sky-700">
-                          {row.approved}
-                        </td>
-                        <td className="px-4 py-3 text-end tabular-nums text-red-700">
-                          {row.rejected}
-                        </td>
-                        <td className="px-4 py-3 text-end tabular-nums text-emerald-700 font-semibold">
-                          {row.enrolled}
-                        </td>
-                        <td className="px-4 py-3 text-end tabular-nums text-slate-700">
-                          {row.total > 0 ? `${row.avgMerit}%` : '—'}
-                        </td>
-                        <td className="px-4 py-3 text-end tabular-nums font-semibold text-slate-900">
-                          {row.total > 0 ? `${row.conversionPct}%` : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200">
               <h2 className="text-sm font-semibold text-slate-900">{t.repFacultyWorkload}</h2>

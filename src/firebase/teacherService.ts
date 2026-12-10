@@ -421,3 +421,26 @@ export async function deleteTeacher(teacherId: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+export async function batchDeleteTeachers(teacherIds: string[]): Promise<number> {
+  if (teacherIds.length === 0) return 0;
+  const validIds = teacherIds.filter((id) => VALID_ID_REGEX.test(id));
+  if (validIds.length === 0) return 0;
+
+  let deletedCount = 0;
+  const chunkSize = 400;
+  for (let i = 0; i < validIds.length; i += chunkSize) {
+    const chunk = validIds.slice(i, i + chunkSize);
+    const batch = writeBatch(db);
+    for (const tid of chunk) {
+      batch.delete(doc(db, 'teachers', tid));
+    }
+    try {
+      await batch.commit();
+      deletedCount += chunk.length;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, 'teachers-batch-delete');
+    }
+  }
+  return deletedCount;
+}

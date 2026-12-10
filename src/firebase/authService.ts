@@ -630,16 +630,14 @@ export async function fetchCollectionCountsForAdmin(): Promise<{
   programs: number;
   students: number;
   teachers: number;
-  admissions: number;
   exams: number;
 }> {
   try {
-    const [usersC, programsC, studentsC, teachersC, admissionsC, examsC] = await Promise.all([
+    const [usersC, programsC, studentsC, teachersC, examsC] = await Promise.all([
       getCountFromServer(collection(db, 'users')),
       getCountFromServer(collection(db, 'programs')),
       getCountFromServer(collection(db, 'students')),
       getCountFromServer(collection(db, 'teachers')),
-      getCountFromServer(collection(db, 'admissions')),
       getCountFromServer(collection(db, 'exams')),
     ]);
     return {
@@ -647,7 +645,6 @@ export async function fetchCollectionCountsForAdmin(): Promise<{
       programs: programsC.data().count,
       students: studentsC.data().count,
       teachers: teachersC.data().count,
-      admissions: admissionsC.data().count,
       exams: examsC.data().count,
     };
   } catch (error) {

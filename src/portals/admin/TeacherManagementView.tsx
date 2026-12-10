@@ -16,6 +16,7 @@ import {
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   batchCreateTeachers,
+  batchDeleteTeachers,
   createTeacher,
   deleteTeacher,
   linkTeacherUserAccount,
@@ -144,6 +145,10 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [selectedTeacherIds, setSelectedTeacherIds] = useState<Set<string>>(new Set());
+  const [confirmBatchDelete, setConfirmBatchDelete] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
+  const [batchDeleteError, setBatchDeleteError] = useState<string | null>(null);
   const [customDepartmentMode, setCustomDepartmentMode] = useState(false);
   const [customDesignationMode, setCustomDesignationMode] = useState(false);
 
@@ -174,6 +179,18 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
   useEffect(() => {
     void loadTeachers();
   }, [loadTeachers]);
+
+  useEffect(() => {
+    setSelectedTeacherIds((prev) => {
+      if (prev.size === 0) return prev;
+      const validIds = new Set(teachers.map((tea) => tea.id));
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) next.add(id);
+      });
+      return next.size === prev.size ? prev : next;
+    });
+  }, [teachers]);
 
   const availableDepartments = useMemo(() => {
     const set = new Set<string>(DEFAULT_DEPARTMENTS);
@@ -244,6 +261,37 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
       );
     });
   }, [teachers, searchTerm, departmentFilter, statusFilter]);
+
+  const allFilteredSelected =
+    filteredTeachers.length > 0 &&
+    filteredTeachers.every((tea) => selectedTeacherIds.has(tea.id));
+  const someFilteredSelected =
+    filteredTeachers.some((tea) => selectedTeacherIds.has(tea.id)) && !allFilteredSelected;
+
+  const toggleSelectAllFiltered = () => {
+    setConfirmBatchDelete(false);
+    setBatchDeleteError(null);
+    setSelectedTeacherIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        for (const tea of filteredTeachers) next.delete(tea.id);
+      } else {
+        for (const tea of filteredTeachers) next.add(tea.id);
+      }
+      return next;
+    });
+  };
+
+  const toggleTeacherSelection = (teacherId: string) => {
+    setConfirmBatchDelete(false);
+    setBatchDeleteError(null);
+    setSelectedTeacherIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(teacherId)) next.delete(teacherId);
+      else next.add(teacherId);
+      return next;
+    });
+  };
 
   const summary = useMemo(() => {
     let active = 0;
@@ -575,6 +623,26 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
     }
   };
 
+  const handleBatchDelete = async () => {
+    if (selectedTeacherIds.size === 0) return;
+    setBatchDeleting(true);
+    setBatchDeleteError(null);
+    try {
+      const deletedCount = await batchDeleteTeachers(Array.from(selectedTeacherIds));
+      setSelectedTeacherIds(new Set());
+      setConfirmBatchDelete(false);
+      setBannerSuccess(`${t.batchDeleteSuccess} (${deletedCount})`);
+      await loadTeachers();
+      await onDataChanged();
+    } catch (err) {
+      setBatchDeleteError(
+        err instanceof Error ? err.message : 'Failed to delete selected teacher records.',
+      );
+    } finally {
+      setBatchDeleting(false);
+    }
+  };
+
   const handleQuickLink = async (teacher: TeacherRecord, userUid: string) => {
     await linkTeacherUserAccount(teacher.id, userUid);
     await loadTeachers();
@@ -684,6 +752,69 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
         </div>
       </div>
 
+      {/* Bulk Selection Action Bar */}
+      {selectedTeacherIds.size > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="font-semibold text-red-900 tabular-nums">
+              {selectedTeacherIds.size} {t.batchSelectedCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTeacherIds(new Set());
+                setConfirmBatchDelete(false);
+                setBatchDeleteError(null);
+              }}
+              className="text-xs font-medium text-slate-700 hover:underline cursor-pointer"
+            >
+              {t.batchClearSelection}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {batchDeleteError && (
+              <span className="text-xs text-red-700 font-medium">{batchDeleteError}</span>
+            )}
+            {confirmBatchDelete ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-red-900">
+                  {t.batchDeleteConfirmPrompt}
+                </span>
+                <button
+                  type="button"
+                  disabled={batchDeleting}
+                  onClick={() => void handleBatchDelete()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{batchDeleting ? t.smBatchDeleting : t.smConfirmDelete}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={batchDeleting}
+                  onClick={() => setConfirmBatchDelete(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {t.smCancel}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmBatchDelete(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-800 transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {t.smBatchDeleteSelected} ({selectedTeacherIds.size})
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Directory Table / Empty / Loading */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         {loading ? (
@@ -725,6 +856,18 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
                   <tr>
+                    <th className="w-10 px-4 py-3 text-start">
+                      <input
+                        type="checkbox"
+                        aria-label={t.batchSelectAll}
+                        checked={allFilteredSelected}
+                        ref={(el) => {
+                          if (el) el.indeterminate = someFilteredSelected;
+                        }}
+                        onChange={toggleSelectAllFiltered}
+                        className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                      />
+                    </th>
                     <th className="px-4 py-3 text-start font-medium">{t.tmEmployeeCode}</th>
                     <th className="px-4 py-3 text-start font-medium">{t.tmFullName}</th>
                     <th className="px-4 py-3 text-start font-medium">{t.tmDesignation}</th>
@@ -740,9 +883,22 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                     const matchedUser = cleanEmail ? userByEmailMap.get(cleanEmail) : undefined;
                     const matchedInvite = cleanEmail ? inviteByEmailMap.get(cleanEmail) : undefined;
                     const isLinked = Boolean(tea.userUid);
+                    const isSelected = selectedTeacherIds.has(tea.id);
 
                     return (
-                      <tr key={tea.id} className="hover:bg-slate-50/70">
+                      <tr
+                        key={tea.id}
+                        className={isSelected ? 'bg-teal-50/50 hover:bg-teal-50/70' : 'hover:bg-slate-50/70'}
+                      >
+                        <td className="w-10 px-4 py-3">
+                          <input
+                            type="checkbox"
+                            aria-label={`${tea.employeeCode} ${tea.fullName}`}
+                            checked={isSelected}
+                            onChange={() => toggleTeacherSelection(tea.id)}
+                            className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                          />
+                        </td>
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-teal-800 whitespace-nowrap">
                           {tea.employeeCode}
                         </td>
@@ -842,21 +998,50 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
 
             {/* Mobile Cards */}
             <div className="md:hidden divide-y divide-slate-200">
+              <div className="px-4 py-2.5 bg-slate-50 flex items-center justify-between text-xs text-slate-600">
+                <label className="inline-flex items-center gap-2 font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allFilteredSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = someFilteredSelected;
+                    }}
+                    onChange={toggleSelectAllFiltered}
+                    className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                  />
+                  <span>
+                    {t.batchSelectAll} ({filteredTeachers.length})
+                  </span>
+                </label>
+              </div>
               {filteredTeachers.map((tea) => {
                 const cleanEmail = (tea.email || '').toLowerCase();
                 const matchedUser = cleanEmail ? userByEmailMap.get(cleanEmail) : undefined;
                 const metaParts = [tea.designation, tea.department, tea.qualification].filter(
                   (v) => v && v.trim().length > 0,
                 );
+                const isSelected = selectedTeacherIds.has(tea.id);
                 return (
-                  <div key={tea.id} className="p-4 space-y-2.5">
+                  <div
+                    key={tea.id}
+                    className={`p-4 space-y-2.5 ${isSelected ? 'bg-teal-50/50' : ''}`}
+                  >
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-mono text-xs font-semibold text-teal-800">
-                          {tea.employeeCode}
-                        </p>
-                        <h3 className="text-sm font-semibold text-slate-900">{tea.fullName}</h3>
-                        <p className="text-xs text-slate-500">{tea.email || '—'}</p>
+                      <div className="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`${tea.employeeCode} ${tea.fullName}`}
+                          checked={isSelected}
+                          onChange={() => toggleTeacherSelection(tea.id)}
+                          className="mt-1 h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer shrink-0"
+                        />
+                        <div>
+                          <p className="font-mono text-xs font-semibold text-teal-800">
+                            {tea.employeeCode}
+                          </p>
+                          <h3 className="text-sm font-semibold text-slate-900">{tea.fullName}</h3>
+                          <p className="text-xs text-slate-500">{tea.email || '—'}</p>
+                        </div>
                       </div>
                       <span className={`text-xs font-semibold ${statusTextClass(tea.status)}`}>
                         {statusLabel(tea.status)}

@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
+  batchDeletePrograms,
+  batchDeleteSemesters,
   createProgram,
   createSemester,
   deleteProgram,
@@ -81,6 +83,10 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
   const [programError, setProgramError] = useState<string | null>(null);
   const [confirmDeleteProgramId, setConfirmDeleteProgramId] = useState<string | null>(null);
   const [deletingProgramId, setDeletingProgramId] = useState<string | null>(null);
+  const [selectedProgramIds, setSelectedProgramIds] = useState<Set<string>>(new Set());
+  const [confirmBatchDeleteProgram, setConfirmBatchDeleteProgram] = useState(false);
+  const [batchDeletingPrograms, setBatchDeletingPrograms] = useState(false);
+  const [batchDeleteProgramError, setBatchDeleteProgramError] = useState<string | null>(null);
 
   // Semester Modal
   const [semesterModalOpen, setSemesterModalOpen] = useState(false);
@@ -90,6 +96,11 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
   const [semesterError, setSemesterError] = useState<string | null>(null);
   const [confirmDeleteSemesterId, setConfirmDeleteSemesterId] = useState<string | null>(null);
   const [deletingSemesterId, setDeletingSemesterId] = useState<string | null>(null);
+  const [selectedSemesterIds, setSelectedSemesterIds] = useState<Set<string>>(new Set());
+  const [confirmBatchDeleteSemester, setConfirmBatchDeleteSemester] = useState(false);
+  const [batchDeletingSemesters, setBatchDeletingSemesters] = useState(false);
+  const [batchDeleteSemesterError, setBatchDeleteSemesterError] = useState<string | null>(null);
+  const [bannerSuccess, setBannerSuccess] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -108,6 +119,30 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    setSelectedProgramIds((prev) => {
+      if (prev.size === 0) return prev;
+      const validIds = new Set(programs.map((p) => p.id));
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) next.add(id);
+      });
+      return next.size === prev.size ? prev : next;
+    });
+  }, [programs]);
+
+  useEffect(() => {
+    setSelectedSemesterIds((prev) => {
+      if (prev.size === 0) return prev;
+      const validIds = new Set(semesters.map((s) => s.id));
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) next.add(id);
+      });
+      return next.size === prev.size ? prev : next;
+    });
+  }, [semesters]);
 
   const summary = useMemo(() => {
     let activePrograms = 0;
@@ -153,6 +188,68 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
       );
     });
   }, [semesters, semesterSearch, semesterStatusFilter]);
+
+  const allFilteredProgramsSelected =
+    filteredPrograms.length > 0 &&
+    filteredPrograms.every((p) => selectedProgramIds.has(p.id));
+  const someFilteredProgramsSelected =
+    filteredPrograms.some((p) => selectedProgramIds.has(p.id)) && !allFilteredProgramsSelected;
+
+  const toggleSelectAllFilteredPrograms = () => {
+    setConfirmBatchDeleteProgram(false);
+    setBatchDeleteProgramError(null);
+    setSelectedProgramIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredProgramsSelected) {
+        for (const p of filteredPrograms) next.delete(p.id);
+      } else {
+        for (const p of filteredPrograms) next.add(p.id);
+      }
+      return next;
+    });
+  };
+
+  const toggleProgramSelection = (programId: string) => {
+    setConfirmBatchDeleteProgram(false);
+    setBatchDeleteProgramError(null);
+    setSelectedProgramIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(programId)) next.delete(programId);
+      else next.add(programId);
+      return next;
+    });
+  };
+
+  const allFilteredSemestersSelected =
+    filteredSemesters.length > 0 &&
+    filteredSemesters.every((s) => selectedSemesterIds.has(s.id));
+  const someFilteredSemestersSelected =
+    filteredSemesters.some((s) => selectedSemesterIds.has(s.id)) && !allFilteredSemestersSelected;
+
+  const toggleSelectAllFilteredSemesters = () => {
+    setConfirmBatchDeleteSemester(false);
+    setBatchDeleteSemesterError(null);
+    setSelectedSemesterIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSemestersSelected) {
+        for (const s of filteredSemesters) next.delete(s.id);
+      } else {
+        for (const s of filteredSemesters) next.add(s.id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSemesterSelection = (semesterId: string) => {
+    setConfirmBatchDeleteSemester(false);
+    setBatchDeleteSemesterError(null);
+    setSelectedSemesterIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(semesterId)) next.delete(semesterId);
+      else next.add(semesterId);
+      return next;
+    });
+  };
 
   const semesterStatusLabel = (status: SemesterStatus) => {
     switch (status) {
@@ -243,6 +340,26 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
     }
   };
 
+  const handleBatchDeletePrograms = async () => {
+    if (selectedProgramIds.size === 0) return;
+    setBatchDeletingPrograms(true);
+    setBatchDeleteProgramError(null);
+    try {
+      const deletedCount = await batchDeletePrograms(Array.from(selectedProgramIds));
+      setSelectedProgramIds(new Set());
+      setConfirmBatchDeleteProgram(false);
+      setBannerSuccess(`${t.batchDeleteSuccess} (${deletedCount})`);
+      await loadData();
+      await onDataChanged();
+    } catch (err) {
+      setBatchDeleteProgramError(
+        err instanceof Error ? err.message : 'Failed to delete selected BS programs.',
+      );
+    } finally {
+      setBatchDeletingPrograms(false);
+    }
+  };
+
   // Semester handlers
   const openAddSemesterModal = () => {
     setEditingSemester(null);
@@ -300,6 +417,26 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
     }
   };
 
+  const handleBatchDeleteSemesters = async () => {
+    if (selectedSemesterIds.size === 0) return;
+    setBatchDeletingSemesters(true);
+    setBatchDeleteSemesterError(null);
+    try {
+      const deletedCount = await batchDeleteSemesters(Array.from(selectedSemesterIds));
+      setSelectedSemesterIds(new Set());
+      setConfirmBatchDeleteSemester(false);
+      setBannerSuccess(`${t.batchDeleteSuccess} (${deletedCount})`);
+      await loadData();
+      await onDataChanged();
+    } catch (err) {
+      setBatchDeleteSemesterError(
+        err instanceof Error ? err.message : 'Failed to delete selected semesters.',
+      );
+    } finally {
+      setBatchDeletingSemesters(false);
+    }
+  };
+
   const handleQuickInit = async () => {
     setInitBusy(true);
     try {
@@ -328,6 +465,19 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
           <span>{activeTab === 'programs' ? t.pmAddProgram : t.pmAddSemester}</span>
         </button>
       </div>
+
+      {bannerSuccess && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex items-center justify-between gap-3 text-sm text-emerald-900">
+          <span>{bannerSuccess}</span>
+          <button
+            type="button"
+            onClick={() => setBannerSuccess(null)}
+            className="text-xs font-medium text-emerald-800 hover:underline cursor-pointer"
+          >
+            {t.close}
+          </button>
+        </div>
+      )}
 
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -444,6 +594,131 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
         </div>
       </div>
 
+      {/* Bulk Selection Action Bar (Programs / Semesters) */}
+      {activeTab === 'programs' && selectedProgramIds.size > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="font-semibold text-red-900 tabular-nums">
+              {selectedProgramIds.size} {t.batchSelectedCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedProgramIds(new Set());
+                setConfirmBatchDeleteProgram(false);
+                setBatchDeleteProgramError(null);
+              }}
+              className="text-xs font-medium text-slate-700 hover:underline cursor-pointer"
+            >
+              {t.batchClearSelection}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {batchDeleteProgramError && (
+              <span className="text-xs text-red-700 font-medium">{batchDeleteProgramError}</span>
+            )}
+            {confirmBatchDeleteProgram ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-red-900">
+                  {t.batchDeleteConfirmPrompt}
+                </span>
+                <button
+                  type="button"
+                  disabled={batchDeletingPrograms}
+                  onClick={() => void handleBatchDeletePrograms()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{batchDeletingPrograms ? t.smBatchDeleting : t.smConfirmDelete}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={batchDeletingPrograms}
+                  onClick={() => setConfirmBatchDeleteProgram(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {t.smCancel}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmBatchDeleteProgram(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-800 transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {t.smBatchDeleteSelected} ({selectedProgramIds.size})
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'semesters' && selectedSemesterIds.size > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="font-semibold text-red-900 tabular-nums">
+              {selectedSemesterIds.size} {t.batchSelectedCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSemesterIds(new Set());
+                setConfirmBatchDeleteSemester(false);
+                setBatchDeleteSemesterError(null);
+              }}
+              className="text-xs font-medium text-slate-700 hover:underline cursor-pointer"
+            >
+              {t.batchClearSelection}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {batchDeleteSemesterError && (
+              <span className="text-xs text-red-700 font-medium">{batchDeleteSemesterError}</span>
+            )}
+            {confirmBatchDeleteSemester ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-red-900">
+                  {t.batchDeleteConfirmPrompt}
+                </span>
+                <button
+                  type="button"
+                  disabled={batchDeletingSemesters}
+                  onClick={() => void handleBatchDeleteSemesters()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{batchDeletingSemesters ? t.smBatchDeleting : t.smConfirmDelete}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={batchDeletingSemesters}
+                  onClick={() => setConfirmBatchDeleteSemester(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {t.smCancel}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmBatchDeleteSemester(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-800 transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {t.smBatchDeleteSelected} ({selectedSemesterIds.size})
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Data Container */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         {loading ? (
@@ -479,6 +754,18 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
                     <tr>
+                      <th className="w-10 px-4 py-3 text-start">
+                        <input
+                          type="checkbox"
+                          aria-label={t.batchSelectAll}
+                          checked={allFilteredProgramsSelected}
+                          ref={(el) => {
+                            if (el) el.indeterminate = someFilteredProgramsSelected;
+                          }}
+                          onChange={toggleSelectAllFilteredPrograms}
+                          className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                        />
+                      </th>
                       <th className="px-4 py-3 text-start font-medium">{t.pmProgramCode}</th>
                       <th className="px-4 py-3 text-start font-medium">{t.pmTabPrograms}</th>
                       <th className="px-4 py-3 text-start font-medium">{t.pmDepartment}</th>
@@ -489,8 +776,22 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredPrograms.map((prog) => (
-                      <tr key={prog.id} className="hover:bg-slate-50/70">
+                    {filteredPrograms.map((prog) => {
+                      const isSelected = selectedProgramIds.has(prog.id);
+                      return (
+                      <tr
+                        key={prog.id}
+                        className={isSelected ? 'bg-teal-50/50 hover:bg-teal-50/70' : 'hover:bg-slate-50/70'}
+                      >
+                        <td className="w-10 px-4 py-3">
+                          <input
+                            type="checkbox"
+                            aria-label={`${prog.code} ${language === 'ur' ? prog.nameUr : prog.nameEn}`}
+                            checked={isSelected}
+                            onChange={() => toggleProgramSelection(prog.id)}
+                            className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                          />
+                        </td>
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-teal-800 whitespace-nowrap">
                           {prog.code}
                         </td>
@@ -563,22 +864,53 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                           )}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
 
               {/* Mobile Program Cards */}
               <div className="md:hidden divide-y divide-slate-200">
-                {filteredPrograms.map((prog) => (
-                  <div key={prog.id} className="p-4 space-y-2.5">
+                <div className="px-4 py-2.5 bg-slate-50 flex items-center justify-between text-xs text-slate-600">
+                  <label className="inline-flex items-center gap-2 font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredProgramsSelected}
+                      ref={(el) => {
+                        if (el) el.indeterminate = someFilteredProgramsSelected;
+                      }}
+                      onChange={toggleSelectAllFilteredPrograms}
+                      className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                    />
+                    <span>
+                      {t.batchSelectAll} ({filteredPrograms.length})
+                    </span>
+                  </label>
+                </div>
+                {filteredPrograms.map((prog) => {
+                  const isSelected = selectedProgramIds.has(prog.id);
+                  return (
+                  <div
+                    key={prog.id}
+                    className={`p-4 space-y-2.5 ${isSelected ? 'bg-teal-50/50' : ''}`}
+                  >
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-mono text-xs font-semibold text-teal-800">{prog.code}</p>
-                        <h3 className="text-sm font-semibold text-slate-900">
-                          {language === 'ur' ? prog.nameUr : prog.nameEn}
-                        </h3>
-                        <p className="text-xs text-slate-500">{prog.department}</p>
+                      <div className="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`${prog.code} ${language === 'ur' ? prog.nameUr : prog.nameEn}`}
+                          checked={isSelected}
+                          onChange={() => toggleProgramSelection(prog.id)}
+                          className="mt-1 h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer shrink-0"
+                        />
+                        <div>
+                          <p className="font-mono text-xs font-semibold text-teal-800">{prog.code}</p>
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            {language === 'ur' ? prog.nameUr : prog.nameEn}
+                          </h3>
+                          <p className="text-xs text-slate-500">{prog.department}</p>
+                        </div>
                       </div>
                       <span
                         className={`text-xs font-semibold ${
@@ -626,7 +958,8 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                       )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )
@@ -656,6 +989,18 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
                   <tr>
+                    <th className="w-10 px-4 py-3 text-start">
+                      <input
+                        type="checkbox"
+                        aria-label={t.batchSelectAll}
+                        checked={allFilteredSemestersSelected}
+                        ref={(el) => {
+                          if (el) el.indeterminate = someFilteredSemestersSelected;
+                        }}
+                        onChange={toggleSelectAllFilteredSemesters}
+                        className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                      />
+                    </th>
                     <th className="px-4 py-3 text-start font-medium">{t.pmSemesterCode}</th>
                     <th className="px-4 py-3 text-start font-medium">{t.pmTabSemesters}</th>
                     <th className="px-4 py-3 text-end font-medium">{t.pmSemesterNumber}</th>
@@ -664,8 +1009,22 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredSemesters.map((sem) => (
-                    <tr key={sem.id} className="hover:bg-slate-50/70">
+                  {filteredSemesters.map((sem) => {
+                    const isSelected = selectedSemesterIds.has(sem.id);
+                    return (
+                    <tr
+                      key={sem.id}
+                      className={isSelected ? 'bg-teal-50/50 hover:bg-teal-50/70' : 'hover:bg-slate-50/70'}
+                    >
+                      <td className="w-10 px-4 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`${sem.code} ${language === 'ur' ? sem.titleUr : sem.titleEn}`}
+                          checked={isSelected}
+                          onChange={() => toggleSemesterSelection(sem.id)}
+                          className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                        />
+                      </td>
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-teal-800 whitespace-nowrap">
                         {sem.code}
                       </td>
@@ -728,24 +1087,55 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             {/* Mobile Semester Cards */}
             <div className="md:hidden divide-y divide-slate-200">
-              {filteredSemesters.map((sem) => (
-                <div key={sem.id} className="p-4 space-y-2.5">
+              <div className="px-4 py-2.5 bg-slate-50 flex items-center justify-between text-xs text-slate-600">
+                <label className="inline-flex items-center gap-2 font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allFilteredSemestersSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = someFilteredSemestersSelected;
+                    }}
+                    onChange={toggleSelectAllFilteredSemesters}
+                    className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer"
+                  />
+                  <span>
+                    {t.batchSelectAll} ({filteredSemesters.length})
+                  </span>
+                </label>
+              </div>
+              {filteredSemesters.map((sem) => {
+                const isSelected = selectedSemesterIds.has(sem.id);
+                return (
+                <div
+                  key={sem.id}
+                  className={`p-4 space-y-2.5 ${isSelected ? 'bg-teal-50/50' : ''}`}
+                >
                   <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-mono text-xs font-semibold text-teal-800">{sem.code}</p>
-                      <h3 className="text-sm font-semibold text-slate-900">
-                        {language === 'ur' ? sem.titleUr : sem.titleEn}
-                      </h3>
-                      <p className="text-xs text-slate-500 tabular-nums">
-                        {t.pmSemesterNumber}: {sem.semesterNumber}
-                      </p>
+                    <div className="flex items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        aria-label={`${sem.code} ${language === 'ur' ? sem.titleUr : sem.titleEn}`}
+                        checked={isSelected}
+                        onChange={() => toggleSemesterSelection(sem.id)}
+                        className="mt-1 h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer shrink-0"
+                      />
+                      <div>
+                        <p className="font-mono text-xs font-semibold text-teal-800">{sem.code}</p>
+                        <h3 className="text-sm font-semibold text-slate-900">
+                          {language === 'ur' ? sem.titleUr : sem.titleEn}
+                        </h3>
+                        <p className="text-xs text-slate-500 tabular-nums">
+                          {t.pmSemesterNumber}: {sem.semesterNumber}
+                        </p>
+                      </div>
                     </div>
                     <span className={`text-xs font-semibold ${semesterStatusClass(sem.status)}`}>
                       {semesterStatusLabel(sem.status)}
@@ -779,7 +1169,8 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </>
         )}

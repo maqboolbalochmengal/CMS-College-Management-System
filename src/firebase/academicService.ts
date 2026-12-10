@@ -9,6 +9,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import {db, handleFirestoreError, OperationType} from './client';
 import {
@@ -173,6 +174,29 @@ export async function deleteProgram(programId: string): Promise<void> {
   }
 }
 
+export async function batchDeletePrograms(programIds: string[]): Promise<number> {
+  if (programIds.length === 0) return 0;
+  const validIds = programIds.filter((id) => VALID_ID_REGEX.test(id));
+  if (validIds.length === 0) return 0;
+
+  let deletedCount = 0;
+  const chunkSize = 400;
+  for (let i = 0; i < validIds.length; i += chunkSize) {
+    const chunk = validIds.slice(i, i + chunkSize);
+    const batch = writeBatch(db);
+    for (const pid of chunk) {
+      batch.delete(doc(db, 'programs', pid));
+    }
+    try {
+      await batch.commit();
+      deletedCount += chunk.length;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, 'programs-batch-delete');
+    }
+  }
+  return deletedCount;
+}
+
 export async function listAllSemestersAdmin(): Promise<AcademicSemester[]> {
   try {
     const q = query(collection(db, 'semesters'), orderBy('semesterNumber'), limit(40));
@@ -228,4 +252,27 @@ export async function deleteSemester(semesterId: string): Promise<void> {
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
+}
+
+export async function batchDeleteSemesters(semesterIds: string[]): Promise<number> {
+  if (semesterIds.length === 0) return 0;
+  const validIds = semesterIds.filter((id) => VALID_ID_REGEX.test(id));
+  if (validIds.length === 0) return 0;
+
+  let deletedCount = 0;
+  const chunkSize = 400;
+  for (let i = 0; i < validIds.length; i += chunkSize) {
+    const chunk = validIds.slice(i, i + chunkSize);
+    const batch = writeBatch(db);
+    for (const sid of chunk) {
+      batch.delete(doc(db, 'semesters', sid));
+    }
+    try {
+      await batch.commit();
+      deletedCount += chunk.length;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, 'semesters-batch-delete');
+    }
+  }
+  return deletedCount;
 }
