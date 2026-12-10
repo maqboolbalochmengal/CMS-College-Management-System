@@ -205,6 +205,14 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
 
   const handleSaveProgram = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (programForm.nameEn.trim().length < 2 && programForm.nameUr.trim().length < 2) {
+      setProgramError(
+        language === 'ur'
+          ? 'انگریزی یا اردو میں سے کم از کم ایک پروگرام ٹائٹل (کم از کم 2 حروف) درج کریں۔'
+          : 'Please enter at least one program title (English or Urdu, minimum 2 characters).',
+      );
+      return;
+    }
     setSavingProgram(true);
     setProgramError(null);
     try {
@@ -490,9 +498,11 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                           <div className="font-medium text-slate-900">
                             {language === 'ur' ? prog.nameUr : prog.nameEn}
                           </div>
-                          <div className="text-xs text-slate-500">
-                            {language === 'ur' ? prog.nameEn : prog.nameUr}
-                          </div>
+                          {prog.nameEn !== prog.nameUr && (
+                            <div className="text-xs text-slate-500">
+                              {language === 'ur' ? prog.nameEn : prog.nameUr}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-xs font-medium text-slate-700">
                           {prog.department}
@@ -842,7 +852,6 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                   </label>
                   <input
                     type="text"
-                    required
                     maxLength={FIELD_LIMITS.programNameMax}
                     value={programForm.nameEn}
                     onChange={(e) => setProgramForm({...programForm, nameEn: e.target.value})}
@@ -857,7 +866,6 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                   </label>
                   <input
                     type="text"
-                    required
                     dir="rtl"
                     maxLength={FIELD_LIMITS.programNameMax}
                     value={programForm.nameUr}
@@ -866,6 +874,12 @@ export const ProgramsSemestersView: React.FC<ProgramsSemestersViewProps> = ({
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
                   />
                 </div>
+
+                <p className="sm:col-span-2 text-xs text-slate-500 -mt-1">
+                  {language === 'ur'
+                    ? 'انگریزی یا اردو میں سے کوئی ایک عنوان درج کرنا کافی ہے، دوسرا خالی چھوڑا جا سکتا ہے۔'
+                    : 'Either English or Urdu title is sufficient; the other field may be left blank.'}
+                </p>
 
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">

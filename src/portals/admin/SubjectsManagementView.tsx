@@ -62,7 +62,7 @@ const EMPTY_FORM: SubjectInput = {
   titleEn: '',
   titleUr: '',
   programId: '',
-  semesterNumber: 1,
+  semesterNumber: 0,
   creditHours: 3,
   teacherUid: '',
   isActive: true,
@@ -144,7 +144,7 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
   const [batchPasteText, setBatchPasteText] = useState('');
   const [batchRows, setBatchRows] = useState<ParsedSubjectRow[]>([]);
   const [batchDefaultProgramId, setBatchDefaultProgramId] = useState('');
-  const [batchDefaultSemester, setBatchDefaultSemester] = useState<number>(1);
+  const [batchDefaultSemester, setBatchDefaultSemester] = useState<number>(0);
   const [batchDefaultCredits, setBatchDefaultCredits] = useState<number>(3);
   const [batchDefaultActive, setBatchDefaultActive] = useState(true);
   const [batchError, setBatchError] = useState<string | null>(null);
@@ -302,6 +302,23 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
     };
   }, [subjects]);
 
+  const formSemesterOptions = useMemo(() => {
+    const selectedProg = programMap.get(formState.programId);
+    const maxSem = selectedProg?.totalSemesters || 8;
+    return Array.from({length: maxSem}, (_, idx) => idx + 1);
+  }, [programMap, formState.programId]);
+
+  const batchSemesterOptions = useMemo(() => {
+    const selectedProg = programMap.get(batchDefaultProgramId);
+    const maxSem = selectedProg?.totalSemesters || 8;
+    return Array.from({length: maxSem}, (_, idx) => idx + 1);
+  }, [programMap, batchDefaultProgramId]);
+
+  const isSubjectSetupSelected = Boolean(formState.programId && formState.semesterNumber >= 1);
+  const isBatchSubjectSetupSelected = Boolean(
+    batchDefaultProgramId && batchDefaultSemester >= 1,
+  );
+
   const openAddModal = (mode: 'manual' | 'batch' = 'manual') => {
     setEditingSubject(null);
     setAddMode(mode);
@@ -309,10 +326,9 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
     setBatchError(null);
     setFormState({
       ...EMPTY_FORM,
-      programId: programs[0]?.id || '',
     });
-    setBatchDefaultProgramId(programs[0]?.id || '');
-    setBatchDefaultSemester(1);
+    setBatchDefaultProgramId('');
+    setBatchDefaultSemester(0);
     setBatchDefaultCredits(3);
     setBatchDefaultActive(true);
     setBatchRows([]);
@@ -339,6 +355,14 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSubjectSetupSelected) {
+      setFormError(t.subSelectProgramSemesterFirstHint);
+      return;
+    }
+    if (formState.titleEn.trim().length < 2 && formState.titleUr.trim().length < 2) {
+      setFormError(t.subTitleMutualHint);
+      return;
+    }
     setSaving(true);
     setFormError(null);
     try {
@@ -453,25 +477,13 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
     return batchRows.map((row) => {
       const code = row.code.trim().toUpperCase();
       const hasTitle = row.titleEn.trim().length >= 2 || row.titleUr.trim().length >= 2;
-      const resolvedProgramId = resolveProgramId(
-        row.programRaw,
-        batchDefaultProgramId || programs[0]?.id || '',
-      );
+      const resolvedProgramId = resolveProgramId(row.programRaw, batchDefaultProgramId);
       const dedupeKey = `${resolvedProgramId}::${code}`;
 
-      let state: 'ready' | 'duplicate' | 'invalid' = 'ready';
-      if (code.length < 2 || !hasTitle || !resolvedProgramId) {
-        state = 'invalid';
-      } else if (existingSubjectKeySet.has(dedupeKey) || seenInFile.has(dedupeKey)) {
-        state = 'duplicate';
-      }
-      if (code && resolvedProgramId) {
-        seenInFile.add(dedupeKey);
-      }
-
+      const maxSemForProg = programMap.get(resolvedProgramId)?.totalSemesters || 12;
       const parsedSem = Math.trunc(Number(row.semesterRaw));
       const semesterNumber =
-        Number.isFinite(parsedSem) && parsedSem >= 1 && parsedSem <= 12
+        Number.isFinite(parsedSem) && parsedSem >= 1 && parsedSem <= maxSemForProg
           ? parsedSem
           : batchDefaultSemester;
       const parsedCredits = Math.trunc(Number(row.creditHoursRaw));
@@ -481,6 +493,16 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
           : batchDefaultCredits;
       const teacherUid = resolveInstructorUid(row.instructorRaw);
       const isActive = parseIsActiveFlag(row.isActiveRaw, batchDefaultActive);
+
+      let state: 'ready' | 'duplicate' | 'invalid' = 'ready';
+      if (code.length < 2 || !hasTitle || !resolvedProgramId || semesterNumber < 1) {
+        state = 'invalid';
+      } else if (existingSubjectKeySet.has(dedupeKey) || seenInFile.has(dedupeKey)) {
+        state = 'duplicate';
+      }
+      if (code && resolvedProgramId) {
+        seenInFile.add(dedupeKey);
+      }
 
       return {
         row,
@@ -496,7 +518,7 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
     batchRows,
     resolveProgramId,
     batchDefaultProgramId,
-    programs,
+    programMap,
     existingSubjectKeySet,
     batchDefaultSemester,
     batchDefaultCredits,
@@ -510,6 +532,10 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
   );
 
   const handleSaveBatchSubjects = async () => {
+    if (!isBatchSubjectSetupSelected) {
+      setBatchError(t.subBatchSelectDefaultsFirstHint);
+      return;
+    }
     const readyItems = evaluatedBatchRows.filter((item) => item.state === 'ready');
     if (readyItems.length === 0) {
       setBatchError(t.batchNoValidRows);
@@ -548,7 +574,10 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
   };
 
   const handleDownloadSubjectExcelTemplate = () => {
-    const progCode = programs[0]?.code || 'BS-CS';
+    const progCode = programMap.get(batchDefaultProgramId)?.code || programs[0]?.code || 'BS-CS';
+    const sampleSem = String(batchDefaultSemester >= 1 ? batchDefaultSemester : 1);
+    const sampleCredits = String(batchDefaultCredits || 4);
+    const sampleStatus = batchDefaultActive ? 'active' : 'inactive';
     const sampleTeacherEmail = instructors[0]?.email || '';
     downloadExcelTemplate(
       'courses_subjects_batch_template.xlsx',
@@ -568,16 +597,19 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
         'Programming Fundamentals',
         'پروگرامنگ کے بنیادی اصول',
         progCode,
-        '1',
-        '4',
+        sampleSem,
+        sampleCredits,
         sampleTeacherEmail,
-        'active',
+        sampleStatus,
       ],
     );
   };
 
   const handleDownloadSubjectWordTemplate = () => {
-    const progCode = programs[0]?.code || 'BS-CS';
+    const progCode = programMap.get(batchDefaultProgramId)?.code || programs[0]?.code || 'BS-CS';
+    const sampleSem = String(batchDefaultSemester >= 1 ? batchDefaultSemester : 1);
+    const sampleCredits = String(batchDefaultCredits || 4);
+    const sampleStatus = batchDefaultActive ? 'active' : 'inactive';
     const sampleTeacherEmail = instructors[0]?.email || '';
     downloadWordTemplate(
       'courses_subjects_batch_template.doc',
@@ -598,10 +630,10 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
         'Programming Fundamentals',
         'پروگرامنگ کے بنیادی اصول',
         progCode,
-        '1',
-        '4',
+        sampleSem,
+        sampleCredits,
         sampleTeacherEmail,
-        'active',
+        sampleStatus,
       ],
     );
   };
@@ -1010,37 +1042,13 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
             } rounded-xl border border-slate-200 bg-white p-6 my-8 max-h-[92vh] overflow-y-auto`}
           >
             <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
-              <div className="flex flex-wrap items-center gap-4">
-                <h2 className="text-lg font-semibold text-slate-900">
-                  {editingSubject ? t.subEditSubject : t.subAddSubject}
-                </h2>
-                {!editingSubject && (
-                  <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-                    <button
-                      type="button"
-                      onClick={() => setAddMode('manual')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                        addMode === 'manual'
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {t.batchTabManual}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAddMode('batch')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                        addMode === 'batch'
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {t.batchTabBulk}
-                    </button>
-                  </div>
-                )}
-              </div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                {editingSubject
+                  ? t.subEditSubject
+                  : addMode === 'batch'
+                    ? t.batchTabBulk
+                    : t.subAddSubject}
+              </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
@@ -1052,24 +1060,121 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
 
             {!editingSubject && addMode === 'batch' ? (
               <div className="mt-5 space-y-5">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700 leading-relaxed">
-                  {t.batchRequiredSubjectHint}
-                </div>
-
                 {batchError && (
                   <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
                     {batchError}
                   </div>
                 )}
 
-                <div className="grid gap-4 lg:grid-cols-12">
+                {/* Step 1: Defaults at the very top (unlocks Excel/Word upload & paste) */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                  <div className="text-xs font-semibold text-slate-800">
+                    {t.subBatchDefaultsHeading}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        {t.subProgram} *
+                      </label>
+                      <select
+                        required
+                        value={batchDefaultProgramId}
+                        onChange={(e) => {
+                          const nextProgramId = e.target.value;
+                          const nextProg = programMap.get(nextProgramId);
+                          const maxSem = nextProg?.totalSemesters || 8;
+                          setBatchDefaultProgramId(nextProgramId);
+                          setBatchDefaultSemester((prev) =>
+                            !nextProgramId || prev > maxSem ? 0 : prev,
+                          );
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-700 focus:outline-none"
+                      >
+                        <option value="">{t.smSelectProgramPlaceholder}</option>
+                        {programs.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.code} · {language === 'ur' ? p.nameUr : p.nameEn}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        {t.subSemester} *
+                      </label>
+                      <select
+                        required
+                        disabled={!batchDefaultProgramId}
+                        value={batchDefaultSemester}
+                        onChange={(e) => setBatchDefaultSemester(Number(e.target.value))}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 tabular-nums focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                      >
+                        <option value={0}>{t.smSelectSemesterPlaceholder}</option>
+                        {batchSemesterOptions.map((sem) => (
+                          <option key={sem} value={sem}>
+                            {sem}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        {t.subCreditHours}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={8}
+                        value={batchDefaultCredits}
+                        onChange={(e) => setBatchDefaultCredits(Number(e.target.value) || 3)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 tabular-nums focus:border-teal-700 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        {t.subStatus}
+                      </label>
+                      <select
+                        value={batchDefaultActive ? 'active' : 'inactive'}
+                        onChange={(e) => setBatchDefaultActive(e.target.value === 'active')}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-700 focus:outline-none"
+                      >
+                        <option value="active">{t.subActive}</option>
+                        <option value="inactive">{t.subInactive}</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {!isBatchSubjectSetupSelected ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 leading-relaxed">
+                    {t.subBatchSelectDefaultsFirstHint}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700 leading-relaxed">
+                    {t.batchRequiredSubjectHint}
+                  </div>
+                )}
+
+                {/* Step 2: File Upload & Paste (unlocked once Program & Semester are chosen) */}
+                <div
+                  className={`grid gap-4 lg:grid-cols-12 transition-opacity ${
+                    !isBatchSubjectSetupSelected ? 'opacity-60' : ''
+                  }`}
+                >
                   <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                     <div className="text-xs font-semibold text-slate-800">
                       {t.batchUploadLabel}
                     </div>
                     <p className="text-xs text-slate-500">{t.batchUploadHint}</p>
 
-                    <label className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-medium text-teal-800 hover:bg-slate-100 cursor-pointer">
+                    <label
+                      className={`flex items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-medium ${
+                        isBatchSubjectSetupSelected
+                          ? 'text-teal-800 hover:bg-slate-100 cursor-pointer'
+                          : 'text-slate-400 cursor-not-allowed'
+                      }`}
+                    >
                       <Upload className="h-4 w-4" aria-hidden="true" />
                       <span>
                         {batchFileBusy
@@ -1080,7 +1185,7 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
                         type="file"
                         accept=".xlsx,.xls,.ods,.csv,.tsv,.docx,.doc,.html,.htm,.txt"
                         onChange={(e) => void handleBatchFileUpload(e)}
-                        disabled={batchFileBusy}
+                        disabled={!isBatchSubjectSetupSelected || batchFileBusy}
                         className="sr-only"
                       />
                     </label>
@@ -1111,88 +1216,22 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
                     </label>
                     <textarea
                       rows={4}
+                      disabled={!isBatchSubjectSetupSelected}
                       value={batchPasteText}
                       onChange={(e) => setBatchPasteText(e.target.value)}
                       placeholder={t.batchPastePlaceholder}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono text-slate-900 focus:border-teal-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                     />
                     <div className="flex justify-end">
                       <button
                         type="button"
                         onClick={handleLoadPastedText}
-                        disabled={!batchPasteText.trim()}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                        disabled={!isBatchSubjectSetupSelected || !batchPasteText.trim()}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t.batchParseBtn}</span>
                       </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Fallback Defaults */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                  <div className="text-xs font-semibold text-slate-800">
-                    {t.batchDefaultsHeading}
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        {t.subProgram}
-                      </label>
-                      <select
-                        value={batchDefaultProgramId}
-                        onChange={(e) => setBatchDefaultProgramId(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-                      >
-                        {programs.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.code} · {language === 'ur' ? p.nameUr : p.nameEn}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        {t.subSemester}
-                      </label>
-                      <select
-                        value={batchDefaultSemester}
-                        onChange={(e) => setBatchDefaultSemester(Number(e.target.value))}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 tabular-nums"
-                      >
-                        {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
-                          <option key={sem} value={sem}>
-                            {sem}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        {t.subCreditHours}
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={8}
-                        value={batchDefaultCredits}
-                        onChange={(e) => setBatchDefaultCredits(Number(e.target.value) || 3)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 tabular-nums"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        {t.subStatus}
-                      </label>
-                      <select
-                        value={batchDefaultActive ? 'active' : 'inactive'}
-                        onChange={(e) => setBatchDefaultActive(e.target.value === 'active')}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-                      >
-                        <option value="active">{t.subActive}</option>
-                        <option value="inactive">{t.subInactive}</option>
-                      </select>
                     </div>
                   </div>
                 </div>
@@ -1321,87 +1360,55 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
                   </div>
                 )}
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      {t.subCode} *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={FIELD_LIMITS.subjectCodeMax}
-                      value={formState.code}
-                      onChange={(e) =>
-                        setFormState({...formState, code: e.target.value.toUpperCase()})
-                      }
-                      placeholder="CS-101"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-teal-700 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      {t.subProgram}
-                    </label>
-                    <select
-                      required
-                      value={formState.programId}
-                      onChange={(e) => setFormState({...formState, programId: e.target.value})}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-                    >
-                      {programs.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.code} · {language === 'ur' ? p.nameUr : p.nameEn}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      {t.subTitleEn}
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={FIELD_LIMITS.subjectTitleMax}
-                      value={formState.titleEn}
-                      onChange={(e) => setFormState({...formState, titleEn: e.target.value})}
-                      placeholder="Programming Fundamentals"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      {t.subTitleUr}
-                    </label>
-                    <input
-                      type="text"
-                      dir="rtl"
-                      maxLength={FIELD_LIMITS.subjectTitleMax}
-                      value={formState.titleUr}
-                      onChange={(e) => setFormState({...formState, titleUr: e.target.value})}
-                      placeholder="پروگرامنگ کے بنیادی اصول"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-                    />
-                  </div>
-                </div>
-                <p className="text-xs text-slate-500">{t.subTitleMutualHint}</p>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        {t.subSemester}
+                {/* Step 1: BS Program, Semester, Credit Hours & Status first */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+                    <div className="lg:col-span-5">
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        {t.subProgram} *
                       </label>
                       <select
+                        required
+                        value={formState.programId}
+                        onChange={(e) => {
+                          const nextProgramId = e.target.value;
+                          const nextProg = programMap.get(nextProgramId);
+                          const maxSem = nextProg?.totalSemesters || 8;
+                          setFormState((prev) => ({
+                            ...prev,
+                            programId: nextProgramId,
+                            semesterNumber:
+                              !nextProgramId || prev.semesterNumber > maxSem
+                                ? 0
+                                : prev.semesterNumber,
+                          }));
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                      >
+                        <option value="">{t.smSelectProgramPlaceholder}</option>
+                        {programs.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.code} · {language === 'ur' ? p.nameUr : p.nameEn}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="lg:col-span-3">
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        {t.subSemester} *
+                      </label>
+                      <select
+                        required
+                        disabled={!formState.programId}
                         value={formState.semesterNumber}
                         onChange={(e) =>
                           setFormState({...formState, semesterNumber: Number(e.target.value)})
                         }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-teal-700 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                       >
-                        {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
+                        <option value={0}>{t.smSelectSemesterPlaceholder}</option>
+                        {formSemesterOptions.map((sem) => (
                           <option key={sem} value={sem}>
                             {sem}
                           </option>
@@ -1409,9 +1416,9 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
                       </select>
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        {t.subCreditHours}
+                    <div className="lg:col-span-2">
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        {t.subCreditHours} *
                       </label>
                       <input
                         type="number"
@@ -1422,9 +1429,58 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
                         onChange={(e) =>
                           setFormState({...formState, creditHours: Number(e.target.value)})
                         }
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-teal-700 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-teal-700 focus:outline-none"
                       />
                     </div>
+
+                    <div className="lg:col-span-2">
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        {t.subStatus}
+                      </label>
+                      <select
+                        value={formState.isActive ? 'active' : 'inactive'}
+                        onChange={(e) =>
+                          setFormState({...formState, isActive: e.target.value === 'active'})
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                      >
+                        <option value="active">{t.subActive}</option>
+                        <option value="inactive">{t.subInactive}</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {!isSubjectSetupSelected ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                    {t.subSelectProgramSemesterFirstHint}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">{t.subTitleMutualHint}</p>
+                )}
+
+                {/* Step 2: Remaining course details (unlocked once BS Program & Semester are chosen) */}
+                <div
+                  className={`grid gap-4 sm:grid-cols-2 transition-opacity ${
+                    !isSubjectSetupSelected ? 'opacity-60' : ''
+                  }`}
+                >
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      {t.subCode} *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      disabled={!isSubjectSetupSelected}
+                      maxLength={FIELD_LIMITS.subjectCodeMax}
+                      value={formState.code}
+                      onChange={(e) =>
+                        setFormState({...formState, code: e.target.value.toUpperCase()})
+                      }
+                      placeholder="CS-101"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                    />
                   </div>
 
                   <div>
@@ -1432,9 +1488,10 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
                       {t.subInstructor}
                     </label>
                     <select
+                      disabled={!isSubjectSetupSelected}
                       value={formState.teacherUid}
                       onChange={(e) => setFormState({...formState, teacherUid: e.target.value})}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                     >
                       <option value="">{t.subUnassigned}</option>
                       {instructors.map((inst) => (
@@ -1445,17 +1502,38 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
                     </select>
                     <p className="mt-1 text-[11px] text-slate-500">{t.subTeacherLinkHint}</p>
                   </div>
-                </div>
 
-                <label className="flex items-center gap-2.5 text-xs text-slate-700 pt-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formState.isActive}
-                    onChange={(e) => setFormState({...formState, isActive: e.target.checked})}
-                    className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
-                  />
-                  <span>{t.subActive}</span>
-                </label>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      {t.subTitleEn}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={!isSubjectSetupSelected}
+                      maxLength={FIELD_LIMITS.subjectTitleMax}
+                      value={formState.titleEn}
+                      onChange={(e) => setFormState({...formState, titleEn: e.target.value})}
+                      placeholder="Programming Fundamentals"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      {t.subTitleUr}
+                    </label>
+                    <input
+                      type="text"
+                      dir="rtl"
+                      disabled={!isSubjectSetupSelected}
+                      maxLength={FIELD_LIMITS.subjectTitleMax}
+                      value={formState.titleUr}
+                      onChange={(e) => setFormState({...formState, titleUr: e.target.value})}
+                      placeholder="پروگرامنگ کے بنیادی اصول"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                    />
+                  </div>
+                </div>
 
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
                   <button
@@ -1467,8 +1545,8 @@ export const SubjectsManagementView: React.FC<SubjectsManagementViewProps> = ({
                   </button>
                   <button
                     type="submit"
-                    disabled={saving}
-                    className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60 cursor-pointer"
+                    disabled={saving || !isSubjectSetupSelected}
+                    className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {t.subSaveSubject}
                   </button>

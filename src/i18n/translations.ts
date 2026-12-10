@@ -282,6 +282,9 @@ export interface TranslationPack {
   subNeedProgramNotice: string;
   subNoAssignedSubjectsDesc: string;
   subTeacherLinkHint: string;
+  subSelectProgramSemesterFirstHint: string;
+  subBatchDefaultsHeading: string;
+  subBatchSelectDefaultsFirstHint: string;
   // Admissions Management (Stage 2)
   admTitle: string;
   admSubtitle: string;
@@ -875,6 +878,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     subNeedProgramNotice: 'At least one BS Program is required before adding courses.',
     subNoAssignedSubjectsDesc: 'No subjects have been assigned to your Teacher Portal account yet. Ask an administrator to assign courses to your linked account.',
     subTeacherLinkHint: 'Only teachers with a linked Google account UID appear as assignable instructors.',
+    subSelectProgramSemesterFirstHint: 'Select BS Program and Semester above first to unlock the remaining course details.',
+    subBatchDefaultsHeading: 'Default BS Program, Semester, Credits & Status (Applied to Blank Cells)',
+    subBatchSelectDefaultsFirstHint: 'Select BS Program and Semester above first to unlock Excel/Word upload and paste. Filled columns in your Excel/Word file will override these defaults automatically.',
     admTitle: 'BS Admissions & Merit Management',
     admSubtitle: 'Review incoming BS admission applications, rank applicants by merit score, and enroll approved candidates into BS student records.',
     admAddApplication: 'New Application',
@@ -1456,6 +1462,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     subNeedProgramNotice: 'کورس شامل کرنے سے پہلے کم از کم ایک بی ایس پروگرام کا ہونا ضروری ہے۔',
     subNoAssignedSubjectsDesc: 'آپ کے ٹیچر پورٹل اکاؤنٹ کو ابھی کوئی مضمون تفویض نہیں کیا گیا۔ ایڈمن سے اپنے منسلک اکاؤنٹ پر کورس تفویض کرنے کی درخواست کریں۔',
     subTeacherLinkHint: 'صرف لنک شدہ گوگل اکاؤنٹ یو آئی ڈی رکھنے والے اساتذہ بطور استاد منتخب کیے جا سکتے ہیں۔',
+    subSelectProgramSemesterFirstHint: 'باقی کورس تفصیلات کھولنے کے لیے پہلے اوپر بی ایس پروگرام اور سمسٹر منتخب کریں۔',
+    subBatchDefaultsHeading: 'بی ایس پروگرام، سمسٹر، کریڈٹ آورز اور حیثیت کی ابتدائی ترجیحات (خالی خانوں کے لیے)',
+    subBatchSelectDefaultsFirstHint: 'ایکسل یا ورڈ اپ لوڈ اور پیسٹ کھولنے کے لیے پہلے اوپر بی ایس پروگرام اور سمسٹر منتخب کریں۔ اگر آپ کی فائل میں یہ کالم پہلے سے بھرے ہوں تو فائل والا ڈیٹا خودکار طور پر لاگو ہو جائے گا۔',
     admTitle: 'بی ایس داخلے اور میرٹ کا انتظام',
     admSubtitle: 'نئے بی ایس داخلہ فارمز کا جائزہ لیں، میرٹ اسکور کے مطابق درجہ بندی کریں اور منظور شدہ امیدواروں کو باقاعدہ طالب علم ریکارڈ میں داخل کریں۔',
     admAddApplication: 'نئی درخواست شامل کریں',

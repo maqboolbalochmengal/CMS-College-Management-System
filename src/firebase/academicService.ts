@@ -64,8 +64,8 @@ function buildSemesterDocId(code: string): string {
 
 function sanitizeProgramPayload(input: ProgramInput) {
   const code = input.code.trim().toUpperCase().slice(0, FIELD_LIMITS.programCodeMax);
-  const nameEn = input.nameEn.trim().slice(0, FIELD_LIMITS.programNameMax);
-  const nameUr = input.nameUr.trim().slice(0, FIELD_LIMITS.programNameMax);
+  const rawNameEn = input.nameEn.trim().slice(0, FIELD_LIMITS.programNameMax);
+  const rawNameUr = input.nameUr.trim().slice(0, FIELD_LIMITS.programNameMax);
   const department = input.department.trim().slice(0, FIELD_LIMITS.departmentMax);
   const totalSemesters = Math.min(12, Math.max(1, Math.trunc(Number(input.totalSemesters) || 8)));
   const totalCreditHours = Math.min(
@@ -76,9 +76,12 @@ function sanitizeProgramPayload(input: ProgramInput) {
   if (code.length < 2 || !VALID_PROGRAM_CODE_REGEX.test(code)) {
     throw new Error('Program code must be 2–20 uppercase letters, numbers, or hyphens (e.g. BS-CS).');
   }
-  if (nameEn.length < 2 || nameUr.length < 2 || department.length < 2) {
-    throw new Error('Program titles (English & Urdu) and department are required.');
+  if (department.length < 2 || (rawNameEn.length < 2 && rawNameUr.length < 2)) {
+    throw new Error('Program department and at least one title (English or Urdu) are required.');
   }
+
+  const nameEn = rawNameEn.length >= 2 ? rawNameEn : rawNameUr;
+  const nameUr = rawNameUr.length >= 2 ? rawNameUr : rawNameEn;
 
   return {
     code,
