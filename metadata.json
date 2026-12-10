@@ -1,0 +1,6 @@
+{
+  "name": "Al-Qalam BS College Portal",
+  "description": "Bilingual (English & Urdu) BS College Management System with role-based Admin, Teacher, and Student portals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

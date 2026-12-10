@@ -1,0 +1,746 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Account & Role Profile",
+      "description": "Authenticated user account linking Firebase Auth UID to an institutional role and portal preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "teacher", "student", "pending"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending", "suspended"]
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "ur"]
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "linkedRecordId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "RoleInvite": {
+      "title": "Pre-Approved Role Invitation",
+      "description": "Admin-issued email invitation that binds an incoming verified Google sign-in to a specific role.",
+      "type": "object",
+      "properties": {
+        "inviteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "teacher", "student"]
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "claimed", "revoked"]
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["inviteId", "email", "fullName", "role", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CollegeSettings": {
+      "title": "Institution Configuration",
+      "description": "College-wide metadata, bilingual institution names, and current academic term.",
+      "type": "object",
+      "properties": {
+        "collegeNameEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "collegeNameUr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "cityEn": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "cityUr": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "currentAcademicSession": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "passingGpa": {
+          "type": "number"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["collegeNameEn", "collegeNameUr", "currentAcademicSession", "passingGpa", "updatedBy", "updatedAt"]
+    },
+    "Program": {
+      "title": "BS Academic Program",
+      "description": "4-year Bachelor of Studies degree program (8 semesters).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "nameEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "nameUr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "totalSemesters": {
+          "type": "integer"
+        },
+        "totalCreditHours": {
+          "type": "integer"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "nameEn", "nameUr", "department", "totalSemesters", "totalCreditHours", "isActive", "createdAt", "updatedAt"]
+    },
+    "Semester": {
+      "title": "Academic Semester",
+      "description": "Term definition within the BS academic calendar.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "titleEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "titleUr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "semesterNumber": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["upcoming", "active", "completed", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "titleEn", "titleUr", "semesterNumber", "status", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Course / Subject",
+      "description": "BS course assigned to a program, semester number, and faculty instructor.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "titleEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "titleUr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "programId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "semesterNumber": {
+          "type": "integer"
+        },
+        "creditHours": {
+          "type": "integer"
+        },
+        "teacherUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "titleEn", "titleUr", "programId", "semesterNumber", "creditHours", "teacherUid", "isActive", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "BS Student Record",
+      "description": "Permanent student academic profile and enrollment standing.",
+      "type": "object",
+      "properties": {
+        "userUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "rollNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "fatherName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "programId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "currentSemester": {
+          "type": "integer"
+        },
+        "batch": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "cgpa": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "probation", "graduated", "withdrawn"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["rollNumber", "fullName", "fatherName", "email", "programId", "currentSemester", "batch", "cgpa", "status", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Faculty Member Record",
+      "description": "Permanent teacher profile and departmental assignment.",
+      "type": "object",
+      "properties": {
+        "userUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "employeeCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "designation": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "qualification": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "on_leave", "inactive"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["employeeCode", "fullName", "email", "designation", "department", "status", "createdAt", "updatedAt"]
+    },
+    "Admission": {
+      "title": "Admission Application",
+      "description": "Incoming BS admission application tracked from submission to enrollment.",
+      "type": "object",
+      "properties": {
+        "applicantName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "programId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "meritScore": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "under_review", "approved", "rejected", "enrolled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["applicantName", "email", "programId", "meritScore", "status", "createdAt", "updatedAt"]
+    },
+    "Enrollment": {
+      "title": "Course Enrollment",
+      "description": "Links a student to a subject and instructor for a semester.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "rollNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "semesterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["enrolled", "dropped", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["studentId", "studentUid", "studentName", "rollNumber", "subjectId", "teacherUid", "semesterId", "status", "createdAt", "updatedAt"]
+    },
+    "Attendance": {
+      "title": "Attendance Record",
+      "description": "Daily session attendance record for a student in a subject.",
+      "type": "object",
+      "properties": {
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sessionDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "enum": ["present", "absent", "late", "excused"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["subjectId", "teacherUid", "studentId", "studentUid", "sessionDate", "status", "createdAt", "updatedAt"]
+    },
+    "Exam": {
+      "title": "Examination Schedule",
+      "description": "Midterm, final, or practical examination definition for a subject.",
+      "type": "object",
+      "properties": {
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "semesterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "examType": {
+          "type": "string",
+          "enum": ["sessional", "midterm", "final", "practical"]
+        },
+        "maxMarks": {
+          "type": "number"
+        },
+        "examDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["subjectId", "semesterId", "teacherUid", "examType", "maxMarks", "examDate", "isPublished", "createdAt", "updatedAt"]
+    },
+    "Mark": {
+      "title": "Examination Marks & Result",
+      "description": "Scored marks and grade points for a student in an exam.",
+      "type": "object",
+      "properties": {
+        "examId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "teacherUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "obtainedMarks": {
+          "type": "number"
+        },
+        "maxMarks": {
+          "type": "number"
+        },
+        "gradeLetter": {
+          "type": "string",
+          "maxLength": 4
+        },
+        "gradePoint": {
+          "type": "number"
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "isLocked": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["examId", "subjectId", "studentId", "studentUid", "teacherUid", "obtainedMarks", "maxMarks", "gradeLetter", "gradePoint", "isPublished", "isLocked", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Portal Notification",
+      "description": "Bilingual institutional announcement targeted by role or user UID.",
+      "type": "object",
+      "properties": {
+        "titleEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "titleUr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "bodyEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "bodyUr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "targetRole": {
+          "type": "string",
+          "enum": ["all", "admin", "teacher", "student"]
+        },
+        "targetUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["titleEn", "titleUr", "bodyEn", "bodyUr", "targetRole", "createdBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Authenticated user account profiles and RBAC role assignments."
+    },
+    "/roleInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/RoleInvite" },
+      "description": "Admin-issued role invitations keyed by hex-encoded lowercase email."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CollegeSettings" },
+      "description": "Institution settings and active BS academic session."
+    },
+    "/programs/{programId}": {
+      "schema": { "$ref": "#/entities/Program" },
+      "description": "BS degree programs offered by the college."
+    },
+    "/semesters/{semesterId}": {
+      "schema": { "$ref": "#/entities/Semester" },
+      "description": "Academic semesters."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "BS subjects and courses assigned to programs and teachers."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Permanent BS student academic records."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Faculty member records."
+    },
+    "/admissions/{admissionId}": {
+      "schema": { "$ref": "#/entities/Admission" },
+      "description": "BS admission applications."
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Student subject enrollments and teacher class lists."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "Session attendance records."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Examination schedules."
+    },
+    "/marks/{markId}": {
+      "schema": { "$ref": "#/entities/Mark" },
+      "description": "Student exam marks, grade points, and publication state."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Role-targeted bilingual portal notifications."
+    }
+  }
+}
