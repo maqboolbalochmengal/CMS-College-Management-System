@@ -165,7 +165,7 @@ service cloud.firestore {
 
     function isValidStudent(data) {
       return data.keys().hasAll(['rollNumber', 'fullName', 'fatherName', 'email', 'programId', 'currentSemester', 'batch', 'cgpa', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['userUid', 'rollNumber', 'fullName', 'fatherName', 'email', 'phone', 'programId', 'currentSemester', 'batch', 'cgpa', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userUid', 'rollNumber', 'fullName', 'fatherName', 'email', 'phone', 'programId', 'currentSemester', 'batch', 'cgpa', 'status', 'entryType', 'previousRecordType', 'previousAcademicValue', 'previousCollegeName', 'createdAt', 'updatedAt'])
         && (!('userUid' in data) || (data.userUid is string && data.userUid.size() <= 128))
         && data.rollNumber is string && data.rollNumber.size() >= 2 && data.rollNumber.size() <= 40
         && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
@@ -177,6 +177,10 @@ service cloud.firestore {
         && data.batch is string && data.batch.size() <= 30
         && data.cgpa is number && data.cgpa >= 0 && data.cgpa <= 4
         && data.status in ['active', 'probation', 'graduated', 'withdrawn', 'inactive']
+        && (!('entryType' in data) || data.entryType in ['new', 'migrated'])
+        && (!('previousRecordType' in data) || data.previousRecordType in ['cgpa', 'percentage'])
+        && (!('previousAcademicValue' in data) || (data.previousAcademicValue is number && data.previousAcademicValue >= 0 && data.previousAcademicValue <= 100))
+        && (!('previousCollegeName' in data) || (data.previousCollegeName is string && data.previousCollegeName.size() <= 140))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }

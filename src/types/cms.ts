@@ -1,6 +1,8 @@
 export type UserRole = 'admin' | 'teacher' | 'student' | 'pending';
 export type UserStatus = 'active' | 'pending' | 'suspended';
 export type StudentStatus = 'active' | 'probation' | 'graduated' | 'withdrawn' | 'inactive';
+export type StudentEntryType = 'new' | 'migrated';
+export type PreviousRecordType = 'cgpa' | 'percentage';
 export type TeacherStatus = 'active' | 'on_leave' | 'inactive';
 export type SemesterStatus = 'upcoming' | 'active' | 'completed' | 'archived';
 export type AdmissionStatus = 'submitted' | 'under_review' | 'approved' | 'rejected' | 'enrolled';
@@ -35,6 +37,7 @@ export const FIELD_LIMITS = {
   semesterCodeMax: 30,
   subjectCodeMax: 24,
   subjectTitleMax: 140,
+  previousCollegeMax: 140,
 } as const;
 
 export interface UserProfile {
@@ -137,6 +140,10 @@ export interface StudentRecord {
   batch: string;
   cgpa: number;
   status: StudentStatus;
+  entryType?: StudentEntryType;
+  previousRecordType?: PreviousRecordType;
+  previousAcademicValue?: number;
+  previousCollegeName?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

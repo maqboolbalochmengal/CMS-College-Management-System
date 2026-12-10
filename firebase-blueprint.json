@@ -331,6 +331,21 @@
           "type": "string",
           "enum": ["active", "probation", "graduated", "withdrawn", "inactive"]
         },
+        "entryType": {
+          "type": "string",
+          "enum": ["new", "migrated"]
+        },
+        "previousRecordType": {
+          "type": "string",
+          "enum": ["cgpa", "percentage"]
+        },
+        "previousAcademicValue": {
+          "type": "number"
+        },
+        "previousCollegeName": {
+          "type": "string",
+          "maxLength": 140
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

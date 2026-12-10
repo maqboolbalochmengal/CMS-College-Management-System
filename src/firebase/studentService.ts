@@ -15,7 +15,14 @@ import {
 } from 'firebase/firestore';
 import {syncPortalAccessForRecord} from './authService';
 import {db, handleFirestoreError, OperationType} from './client';
-import {FIELD_LIMITS, StudentRecord, StudentStatus, VALID_ID_REGEX} from '../types/cms';
+import {
+  FIELD_LIMITS,
+  PreviousRecordType,
+  StudentEntryType,
+  StudentRecord,
+  StudentStatus,
+  VALID_ID_REGEX,
+} from '../types/cms';
 
 export interface StudentInput {
   rollNumber: string;
@@ -28,6 +35,10 @@ export interface StudentInput {
   batch: string;
   cgpa: number;
   status: StudentStatus;
+  entryType?: StudentEntryType;
+  previousRecordType?: PreviousRecordType;
+  previousAcademicValue?: number;
+  previousCollegeName?: string;
   userUid?: string;
 }
 
@@ -56,6 +67,33 @@ function sanitizeStudentPayload(input: StudentInput) {
   const userUid = (input.userUid || '').trim().slice(0, FIELD_LIMITS.uidMax);
   const validStatuses: StudentStatus[] = ['active', 'probation', 'graduated', 'withdrawn', 'inactive'];
   const status: StudentStatus = validStatuses.includes(input.status) ? input.status : 'active';
+  const entryType: StudentEntryType = input.entryType === 'migrated' ? 'migrated' : 'new';
+  let previousRecordType: PreviousRecordType | undefined;
+  let previousAcademicValue: number | undefined;
+  let previousCollegeName = '';
+
+  if (entryType === 'migrated') {
+    previousRecordType = input.previousRecordType === 'percentage' ? 'percentage' : 'cgpa';
+    const rawVal = input.previousAcademicValue;
+    const maxVal = previousRecordType === 'cgpa' ? 4 : 100;
+    if (
+      rawVal === undefined ||
+      rawVal === null ||
+      !Number.isFinite(Number(rawVal)) ||
+      Number(rawVal) < 0 ||
+      Number(rawVal) > maxVal
+    ) {
+      throw new Error(
+        previousRecordType === 'cgpa'
+          ? 'Please enter a valid previous college CGPA (0.00 to 4.00) for the migrated student.'
+          : 'Please enter a valid previous college Percentage (0 to 100%) for the migrated student.',
+      );
+    }
+    previousAcademicValue = Number(Number(rawVal).toFixed(2));
+    previousCollegeName = (input.previousCollegeName || '')
+      .trim()
+      .slice(0, FIELD_LIMITS.previousCollegeMax);
+  }
 
   if (rollNumber.length < 2 || fullName.length < 2) {
     throw new Error('Roll number and student full name are required (at least 2 characters each).');
@@ -75,6 +113,10 @@ function sanitizeStudentPayload(input: StudentInput) {
     batch,
     cgpa,
     status,
+    entryType,
+    previousRecordType,
+    previousAcademicValue,
+    previousCollegeName,
     userUid,
   };
 }
@@ -139,6 +181,16 @@ export async function createStudent(
       batch: clean.batch,
       cgpa: clean.cgpa,
       status: clean.status,
+      entryType: clean.entryType,
+      ...(clean.entryType === 'migrated' && clean.previousRecordType
+        ? {previousRecordType: clean.previousRecordType}
+        : {}),
+      ...(clean.entryType === 'migrated' && clean.previousAcademicValue !== undefined
+        ? {previousAcademicValue: clean.previousAcademicValue}
+        : {}),
+      ...(clean.entryType === 'migrated' && clean.previousCollegeName
+        ? {previousCollegeName: clean.previousCollegeName}
+        : {}),
       ...(clean.userUid ? {userUid: clean.userUid} : {}),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -226,6 +278,7 @@ export async function batchCreateStudents(
         batch: item.batch,
         cgpa: item.cgpa,
         status: item.status,
+        entryType: item.entryType,
         ...(item.userUid ? {userUid: item.userUid} : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -303,6 +356,19 @@ export async function updateStudent(
       batch: clean.batch,
       cgpa: clean.cgpa,
       status: clean.status,
+      entryType: clean.entryType,
+      previousRecordType:
+        clean.entryType === 'migrated' && clean.previousRecordType
+          ? clean.previousRecordType
+          : deleteField(),
+      previousAcademicValue:
+        clean.entryType === 'migrated' && clean.previousAcademicValue !== undefined
+          ? clean.previousAcademicValue
+          : deleteField(),
+      previousCollegeName:
+        clean.entryType === 'migrated' && clean.previousCollegeName
+          ? clean.previousCollegeName
+          : deleteField(),
       userUid: clean.userUid ? clean.userUid : deleteField(),
       updatedAt: serverTimestamp(),
     });

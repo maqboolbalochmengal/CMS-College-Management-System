@@ -163,6 +163,20 @@ export interface TranslationPack {
   smNeedProgramNotice: string;
   smSemesterPrefix: string;
   smNoRecordLinked: string;
+  smSelectProgramPlaceholder: string;
+  smSelectSemesterPlaceholder: string;
+  smSelectProgramSemFirstHint: string;
+  smEntryType: string;
+  smEntryNew: string;
+  smEntryMigrated: string;
+  smPrevRecordType: string;
+  smPrevTypeCgpa: string;
+  smPrevTypePercentage: string;
+  smPrevCgpaLabel: string;
+  smPrevPercentageLabel: string;
+  smPrevCollegeLabel: string;
+  smPrevCollegePlaceholder: string;
+  smMigratedScoreRequiredHint: string;
   // Teacher Management (Stage 2)
   tmTitle: string;
   tmSubtitle: string;
@@ -518,6 +532,7 @@ export interface TranslationPack {
   batchPastePlaceholder: string;
   batchParseBtn: string;
   batchDefaultsHeading: string;
+  batchSelectDefaultsFirstHint: string;
   batchPreviewHeading: string;
   batchImportAllBtn: string;
   batchImporting: string;
@@ -736,6 +751,20 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     smNeedProgramNotice: 'At least one BS Program is required before registering students.',
     smSemesterPrefix: 'Sem',
     smNoRecordLinked: 'Your Google account is active, and no formal student roll record has been linked to this email yet.',
+    smSelectProgramPlaceholder: 'Select BS Program...',
+    smSelectSemesterPlaceholder: 'Select Semester...',
+    smSelectProgramSemFirstHint: 'Select BS Program and Semester above first to unlock the remaining student details.',
+    smEntryType: 'Student Type',
+    smEntryNew: 'New Student (After Inter)',
+    smEntryMigrated: 'Migrated Student',
+    smPrevRecordType: 'Previous Record Type',
+    smPrevTypeCgpa: 'Previous CGPA (4.00)',
+    smPrevTypePercentage: 'Previous Percentage (%)',
+    smPrevCgpaLabel: 'Previous College CGPA',
+    smPrevPercentageLabel: 'Previous College Percentage (%)',
+    smPrevCollegeLabel: 'Previous College (Optional)',
+    smPrevCollegePlaceholder: 'e.g. Govt. Degree College',
+    smMigratedScoreRequiredHint: 'Enter a valid previous college CGPA (0.00–4.00) or Percentage (0–100%) for the migrated student to continue.',
     tmTitle: 'Faculty & Teacher Management',
     tmSubtitle: 'Register, search, and maintain permanent faculty profiles, departments, and Teacher Portal links in Cloud Firestore.',
     tmAddTeacher: 'Add Teacher',
@@ -1077,7 +1106,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     batchPasteLabel: 'Or Copy & Paste Directly from Excel or Word',
     batchPastePlaceholder: 'Copy rows directly from Excel or a Word table and paste here (Ctrl+V / Cmd+V)...',
     batchParseBtn: 'Load Pasted Rows',
-    batchDefaultsHeading: 'Fallback Defaults for Blank Optional Cells',
+    batchDefaultsHeading: 'Default Program, Semester, Session & Standing (Applied to Blank Cells)',
+    batchSelectDefaultsFirstHint: 'Select BS Program and Semester above first to unlock Excel/Word upload and paste. Filled columns in your Excel/Word file will override these defaults automatically.',
     batchPreviewHeading: 'Preview & Verify Rows Before Saving',
     batchImportAllBtn: 'Save Ready Records',
     batchImporting: 'Importing Records...',
@@ -1294,6 +1324,20 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     smNeedProgramNotice: 'طلباء کے اندراج سے پہلے کم از کم ایک بی ایس پروگرام کا ہونا ضروری ہے۔',
     smSemesterPrefix: 'سمسٹر',
     smNoRecordLinked: 'آپ کا گوگل اکاؤنٹ فعال ہے، تاہم ابھی اس ای میل سے کوئی باضابطہ رول نمبر ریکارڈ منسلک نہیں ہے۔',
+    smSelectProgramPlaceholder: 'بی ایس پروگرام منتخب کریں...',
+    smSelectSemesterPlaceholder: 'سمسٹر منتخب کریں...',
+    smSelectProgramSemFirstHint: 'باقی تمام تفصیلات کھولنے کے لیے پہلے اوپر بی ایس پروگرام اور سمسٹر منتخب کریں۔',
+    smEntryType: 'طالب علم کی نوعیت',
+    smEntryNew: 'نیا طالب علم (انٹر کے بعد)',
+    smEntryMigrated: 'مائگریٹڈ طالب علم',
+    smPrevRecordType: 'سابقہ ریکارڈ کی قسم',
+    smPrevTypeCgpa: 'سابقہ سی جی پی اے (4.00)',
+    smPrevTypePercentage: 'سابقہ فیصد (%)',
+    smPrevCgpaLabel: 'سابقہ کالج کا سی جی پی اے',
+    smPrevPercentageLabel: 'سابقہ کالج کی فیصد (%)',
+    smPrevCollegeLabel: 'سابقہ کالج کا نام (اختیاری)',
+    smPrevCollegePlaceholder: 'مثلاً گورنمنٹ ڈگری کالج',
+    smMigratedScoreRequiredHint: 'آگے بڑھنے کے لیے مائگریٹڈ طالب علم کا سابقہ سی جی پی اے (0 تا 4.00) یا فیصد (0 تا 100) درج کرنا لازمی ہے۔',
     tmTitle: 'اساتذہ اور فیکلٹی کا انتظام',
     tmSubtitle: 'کلاؤڈ فائرسٹور میں اساتذہ کرام کے مستقل پروفائلز، شعبہ جات اور ٹیچر پورٹل لنکس شامل، تلاش اور اپ ڈیٹ کریں۔',
     tmAddTeacher: 'نیا استاد شامل کریں',
@@ -1635,7 +1679,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     batchPasteLabel: 'یا ایکسل / ورڈ سے کاپی کر کے یہاں پیسٹ کریں',
     batchPastePlaceholder: 'ایکسل یا ورڈ ٹیبل سے قطاریں کاپی کر کے یہاں پیسٹ کریں (Ctrl+V)...',
     batchParseBtn: 'پیسٹ شدہ ریکارڈ لوڈ کریں',
-    batchDefaultsHeading: 'خالی خانوں کے لیے ڈیفالٹ ترجیحات',
+    batchDefaultsHeading: 'پروگرام، سمسٹر، سیشن اور حیثیت کی ابتدائی ترجیحات (خالی خانوں کے لیے)',
+    batchSelectDefaultsFirstHint: 'ایکسل یا ورڈ اپ لوڈ اور پیسٹ کھولنے کے لیے پہلے اوپر بی ایس پروگرام اور سمسٹر منتخب کریں۔ اگر آپ کی فائل میں یہ کالم پہلے سے بھرے ہوں تو فائل والا ڈیٹا خودکار طور پر لاگو ہو جائے گا۔',
     batchPreviewHeading: 'محفوظ کرنے سے پہلے ریکارڈ کا جائزہ لیں',
     batchImportAllBtn: 'تیار ریکارڈز محفوظ کریں',
     batchImporting: 'ریکارڈز محفوظ ہو رہے ہیں...',
