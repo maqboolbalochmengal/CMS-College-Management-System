@@ -30,6 +30,7 @@ export const FIELD_LIMITS = {
   notificationBodyMax: 1000,
   rollNumberMax: 40,
   fatherNameMax: 120,
+  genderMax: 20,
   batchMax: 30,
   employeeCodeMax: 40,
   designationMax: 80,
@@ -90,6 +91,25 @@ export interface BSProgram {
   updatedAt?: unknown;
 }
 
+export function getProgramDisplayTitle(
+  prog: Pick<BSProgram, 'code' | 'nameEn' | 'nameUr'>,
+  language: LanguageCode,
+): string {
+  const primary = language === 'ur' ? prog.nameUr?.trim() : prog.nameEn?.trim();
+  const secondary = language === 'ur' ? prog.nameEn?.trim() : prog.nameUr?.trim();
+  return primary || secondary || prog.code;
+}
+
+export function formatProgramOptionLabel(
+  prog: Pick<BSProgram, 'code' | 'nameEn' | 'nameUr'>,
+  language: LanguageCode,
+): string {
+  const primary = language === 'ur' ? prog.nameUr?.trim() : prog.nameEn?.trim();
+  const secondary = language === 'ur' ? prog.nameEn?.trim() : prog.nameUr?.trim();
+  const title = primary || secondary;
+  return title ? `${prog.code} · ${title}` : prog.code;
+}
+
 export interface AcademicSemester {
   id: string;
   code: string;
@@ -99,6 +119,26 @@ export interface AcademicSemester {
   status: SemesterStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export function getSemesterDisplayTitle(
+  sem: Pick<AcademicSemester, 'code' | 'titleEn' | 'titleUr' | 'semesterNumber'>,
+  language: LanguageCode,
+): string {
+  const primary = language === 'ur' ? sem.titleUr?.trim() : sem.titleEn?.trim();
+  const secondary = language === 'ur' ? sem.titleEn?.trim() : sem.titleUr?.trim();
+  return (
+    primary ||
+    secondary ||
+    (language === 'ur' ? `سمسٹر ${sem.semesterNumber}` : `Semester ${sem.semesterNumber}`)
+  );
+}
+
+export function formatSemesterOptionLabel(
+  sem: Pick<AcademicSemester, 'code' | 'titleEn' | 'titleUr' | 'semesterNumber'>,
+  language: LanguageCode,
+): string {
+  return `${sem.code} · ${getSemesterDisplayTitle(sem, language)}`;
 }
 
 export interface SubjectRecord {
@@ -113,6 +153,15 @@ export interface SubjectRecord {
   isActive: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export function getSubjectDisplayTitle(
+  sub: Pick<SubjectRecord, 'code' | 'titleEn' | 'titleUr'>,
+  language: LanguageCode,
+): string {
+  const primary = language === 'ur' ? sub.titleUr?.trim() : sub.titleEn?.trim();
+  const secondary = language === 'ur' ? sub.titleEn?.trim() : sub.titleUr?.trim();
+  return primary || secondary || sub.code;
 }
 
 export interface PortalNotification {
@@ -133,6 +182,7 @@ export interface StudentRecord {
   rollNumber: string;
   fullName: string;
   fatherName: string;
+  gender?: string;
   email: string;
   phone?: string;
   programId: string;

@@ -34,6 +34,9 @@ import {
   CollegeSettings,
   ExamRecord,
   ExamType,
+  formatProgramOptionLabel,
+  getProgramDisplayTitle,
+  getSubjectDisplayTitle,
   LanguageCode,
   MarkRecord,
   PortalNotification,
@@ -274,7 +277,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             <p className="mt-1 text-sm text-slate-500">
               {studentRecord
                 ? [studentRecord.rollNumber, studentRecord.fatherName, studentRecord.email]
-                    .filter((part) => part && part.trim().length > 0)
+                    .filter(Boolean)
                     .join(' · ')
                 : userProfile.email}
             </p>
@@ -285,21 +288,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   <p className="text-xs text-slate-500">{t.smProgram}</p>
                   <p className="mt-1 text-sm font-semibold text-slate-900">
                     {studentProgram
-                      ? `${studentProgram.code} · ${
-                          language === 'ur' ? studentProgram.nameUr : studentProgram.nameEn
-                        }`
+                      ? formatProgramOptionLabel(studentProgram, language)
                       : studentRecord.programId}
                   </p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                   <p className="text-xs text-slate-500">{t.smSemester}</p>
                   <p className="mt-1 text-sm font-semibold text-slate-900 tabular-nums">
-                    {[
-                      `${t.smSemesterPrefix} ${studentRecord.currentSemester}`,
-                      studentRecord.batch,
-                    ]
-                      .filter((part) => part && part.trim().length > 0)
-                      .join(' · ')}
+                    {t.smSemesterPrefix} {studentRecord.currentSemester} · {studentRecord.batch}
                   </p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
@@ -354,7 +350,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   <div key={p.id} className="py-3 flex items-center justify-between gap-4 text-sm">
                     <div>
                       <p className="font-medium text-slate-900">
-                        {language === 'ur' ? p.nameUr : p.nameEn}
+                        {getProgramDisplayTitle(p, language)}
                       </p>
                       <p className="text-xs text-slate-500">{p.department}</p>
                     </div>
@@ -487,7 +483,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               </span>
                               {sub && (
                                 <span className="ms-2 text-slate-600">
-                                  {language === 'ur' ? sub.titleUr : sub.titleEn}
+                                  {getSubjectDisplayTitle(sub, language)}
                                 </span>
                               )}
                             </td>
@@ -546,7 +542,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               </span>
                               {sub && (
                                 <span className="ms-2 text-slate-500">
-                                  {language === 'ur' ? sub.titleUr : sub.titleEn}
+                                  {getSubjectDisplayTitle(sub, language)}
                                 </span>
                               )}
                             </td>
@@ -643,7 +639,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                               </span>
                               {sub && (
                                 <span className="ms-2 text-slate-600">
-                                  {language === 'ur' ? sub.titleUr : sub.titleEn}
+                                  {getSubjectDisplayTitle(sub, language)}
                                 </span>
                               )}
                             </td>

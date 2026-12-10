@@ -10,7 +10,15 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt: 'select_account'});
 
-export const BOOTSTRAP_ADMIN_EMAIL = 'anasmengalbaloch@gmail.com';
+export const BOOTSTRAP_ADMIN_EMAIL = 'maqboolbalochmengal@gmail.com';
+export const BOOTSTRAP_ADMIN_EMAILS = [
+  'maqboolbalochmengal@gmail.com',
+  'anasmengalbaloch@gmail.com',
+];
+
+export function isBootstrapAdminEmail(email: string): boolean {
+  return BOOTSTRAP_ADMIN_EMAILS.includes(email.trim().toLowerCase());
+}
 
 export enum OperationType {
   CREATE = 'create',

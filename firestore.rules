@@ -35,7 +35,10 @@ service cloud.firestore {
     function isBootstrapAdmin() {
       return isEmailVerified()
         && request.auth.token.email != null
-        && request.auth.token.email.lower() == 'anasmengalbaloch@gmail.com';
+        && request.auth.token.email.lower() in [
+          'maqboolbalochmengal@gmail.com',
+          'anasmengalbaloch@gmail.com'
+        ];
     }
 
     function hasUserDoc() {
@@ -126,8 +129,8 @@ service cloud.firestore {
       return data.keys().hasAll(['code', 'nameEn', 'nameUr', 'department', 'totalSemesters', 'totalCreditHours', 'isActive', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['code', 'nameEn', 'nameUr', 'department', 'totalSemesters', 'totalCreditHours', 'isActive', 'createdAt', 'updatedAt'])
         && data.code is string && data.code.size() >= 2 && data.code.size() <= 20 && data.code.matches('^[A-Z0-9\\-]+$')
-        && data.nameEn is string && data.nameEn.size() >= 2 && data.nameEn.size() <= 140
-        && data.nameUr is string && data.nameUr.size() >= 2 && data.nameUr.size() <= 140
+        && data.nameEn is string && data.nameEn.size() <= 140
+        && data.nameUr is string && data.nameUr.size() <= 140
         && data.department is string && data.department.size() >= 2 && data.department.size() <= 100
         && data.totalSemesters is int && data.totalSemesters >= 1 && data.totalSemesters <= 12
         && data.totalCreditHours is int && data.totalCreditHours >= 1 && data.totalCreditHours <= 220
@@ -140,8 +143,8 @@ service cloud.firestore {
       return data.keys().hasAll(['code', 'titleEn', 'titleUr', 'semesterNumber', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['code', 'titleEn', 'titleUr', 'semesterNumber', 'status', 'createdAt', 'updatedAt'])
         && data.code is string && data.code.size() >= 2 && data.code.size() <= 30
-        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 120
-        && data.titleUr is string && data.titleUr.size() >= 2 && data.titleUr.size() <= 120
+        && data.titleEn is string && data.titleEn.size() <= 120
+        && data.titleUr is string && data.titleUr.size() <= 120
         && data.semesterNumber is int && data.semesterNumber >= 1 && data.semesterNumber <= 12
         && data.status in ['upcoming', 'active', 'completed', 'archived']
         && data.createdAt is timestamp
@@ -152,8 +155,9 @@ service cloud.firestore {
       return data.keys().hasAll(['code', 'titleEn', 'titleUr', 'programId', 'semesterNumber', 'creditHours', 'teacherUid', 'isActive', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['code', 'titleEn', 'titleUr', 'programId', 'semesterNumber', 'creditHours', 'teacherUid', 'isActive', 'createdAt', 'updatedAt'])
         && data.code is string && data.code.size() >= 2 && data.code.size() <= 24
-        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 140
-        && data.titleUr is string && data.titleUr.size() >= 2 && data.titleUr.size() <= 140
+        && data.titleEn is string && data.titleEn.size() <= 140
+        && data.titleUr is string && data.titleUr.size() <= 140
+        && (data.titleEn.size() >= 2 || data.titleUr.size() >= 2)
         && isValidId(data.programId)
         && data.semesterNumber is int && data.semesterNumber >= 1 && data.semesterNumber <= 12
         && data.creditHours is int && data.creditHours >= 1 && data.creditHours <= 8
@@ -165,12 +169,13 @@ service cloud.firestore {
 
     function isValidStudent(data) {
       return data.keys().hasAll(['rollNumber', 'fullName', 'fatherName', 'email', 'programId', 'currentSemester', 'batch', 'cgpa', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['userUid', 'rollNumber', 'fullName', 'fatherName', 'email', 'phone', 'programId', 'currentSemester', 'batch', 'cgpa', 'status', 'entryType', 'previousRecordType', 'previousAcademicValue', 'previousCollegeName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userUid', 'rollNumber', 'fullName', 'fatherName', 'gender', 'email', 'phone', 'programId', 'currentSemester', 'batch', 'cgpa', 'status', 'entryType', 'previousRecordType', 'previousAcademicValue', 'previousCollegeName', 'createdAt', 'updatedAt'])
         && (!('userUid' in data) || (data.userUid is string && data.userUid.size() <= 128))
         && data.rollNumber is string && data.rollNumber.size() >= 2 && data.rollNumber.size() <= 40
-        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.fullName is string && data.fullName.size() <= 120
         && data.fatherName is string && data.fatherName.size() <= 120
-        && data.email is string && data.email.size() <= 200
+        && (!('gender' in data) || (data.gender is string && data.gender.size() <= 20))
+        && data.email is string && (data.email.size() == 0 || (data.email.size() >= 3 && data.email.size() <= 200))
         && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
         && isValidId(data.programId)
         && data.currentSemester is int && data.currentSemester >= 1 && data.currentSemester <= 12
@@ -189,9 +194,9 @@ service cloud.firestore {
       return data.keys().hasAll(['employeeCode', 'fullName', 'email', 'designation', 'department', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['userUid', 'employeeCode', 'fullName', 'email', 'designation', 'department', 'qualification', 'status', 'createdAt', 'updatedAt'])
         && (!('userUid' in data) || (data.userUid is string && data.userUid.size() <= 128))
-        && data.employeeCode is string && data.employeeCode.size() >= 2 && data.employeeCode.size() <= 40
+        && data.employeeCode is string && data.employeeCode.size() <= 40
         && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
-        && data.email is string && data.email.size() <= 200
+        && data.email is string && (data.email.size() == 0 || (data.email.size() >= 3 && data.email.size() <= 200))
         && data.designation is string && data.designation.size() <= 80
         && data.department is string && data.department.size() <= 100
         && (!('qualification' in data) || (data.qualification is string && data.qualification.size() <= 120))

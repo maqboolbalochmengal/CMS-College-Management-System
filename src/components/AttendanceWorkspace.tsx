@@ -1,10 +1,15 @@
 import {
+  ArrowRight,
   CalendarCheck,
   Check,
   CheckCircle2,
   ClipboardList,
+  GraduationCap,
   Search,
+  Sparkles,
   Trash2,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
@@ -14,6 +19,7 @@ import {
   saveSessionAttendanceBatch,
 } from '../firebase/attendanceService';
 import {
+  bulkEnrollStudentsForSubject,
   listAllEnrollmentsAdmin,
   listEnrollmentsForTeacher,
 } from '../firebase/examEnrollmentService';
@@ -24,12 +30,16 @@ import {
 } from '../firebase/subjectService';
 import {TranslationPack} from '../i18n/translations';
 import {
+  AcademicSemester,
   AttendanceRecord,
   AttendanceStatus,
+  BSProgram,
   EnrollmentRecord,
+  getSubjectDisplayTitle,
   LanguageCode,
   StudentRecord,
   SubjectRecord,
+  TeacherRecord,
 } from '../types/cms';
 
 interface AttendanceWorkspaceProps {
@@ -37,7 +47,12 @@ interface AttendanceWorkspaceProps {
   language: LanguageCode;
   mode: 'admin' | 'teacher';
   currentUserUid: string;
+  scopedTeacherIds?: string[];
   initialSubjectId?: string;
+  programs?: BSProgram[];
+  semesters?: AcademicSemester[];
+  teachers?: TeacherRecord[];
+  onNavigateToSection?: (section: string) => void;
   onDataChanged?: () => Promise<void>;
 }
 
@@ -54,7 +69,12 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
   language,
   mode,
   currentUserUid,
+  scopedTeacherIds,
   initialSubjectId,
+  programs = [],
+  semesters = [],
+  teachers = [],
+  onNavigateToSection,
   onDataChanged,
 }) => {
   const [activeTab, setActiveTab] = useState<'sheet' | 'log'>('sheet');
@@ -62,10 +82,16 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
 
-  const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
-  const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([]);
-  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [allSubjects, setAllSubjects] = useState<SubjectRecord[]>([]);
+  const [allEnrollments, setAllEnrollments] = useState<EnrollmentRecord[]>([]);
+  const [allAttendanceRecords, setAllAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [students, setStudents] = useState<StudentRecord[]>([]);
+
+  // Discipline & semester cascading filters
+  const [programFilter, setProgramFilter] = useState('all');
+  const [semesterFilter, setSemesterFilter] = useState('all');
+  const [teacherFilter, setTeacherFilter] = useState('all');
+  const [enrollingRoster, setEnrollingRoster] = useState(false);
 
   // Sheet controls
   const [selectedSubjectId, setSelectedSubjectId] = useState('');
@@ -92,9 +118,9 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
           listAllAttendanceAdmin(),
           listStudents(),
         ]);
-        setSubjects(subs);
-        setEnrollments(enrs);
-        setAttendanceRecords(att);
+        setAllSubjects(subs);
+        setAllEnrollments(enrs);
+        setAllAttendanceRecords(att);
         setStudents(stus);
       } else {
         const [subs, enrs, att] = await Promise.all([
@@ -102,9 +128,9 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
           listEnrollmentsForTeacher(currentUserUid),
           listAttendanceForTeacher(currentUserUid),
         ]);
-        setSubjects(subs);
-        setEnrollments(enrs);
-        setAttendanceRecords(att);
+        setAllSubjects(subs);
+        setAllEnrollments(enrs);
+        setAllAttendanceRecords(att);
         setStudents([]);
       }
     } catch (err) {
@@ -113,6 +139,23 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
       setLoading(false);
     }
   }, [mode, currentUserUid]);
+
+  const subjects = useMemo(() => {
+    if (scopedTeacherIds === undefined) return allSubjects;
+    return allSubjects.filter((s) => scopedTeacherIds.includes(s.teacherUid));
+  }, [allSubjects, scopedTeacherIds]);
+
+  const scopedSubjectIds = useMemo(() => new Set(subjects.map((s) => s.id)), [subjects]);
+
+  const enrollments = useMemo(() => {
+    if (scopedTeacherIds === undefined) return allEnrollments;
+    return allEnrollments.filter((e) => scopedSubjectIds.has(e.subjectId));
+  }, [allEnrollments, scopedTeacherIds, scopedSubjectIds]);
+
+  const attendanceRecords = useMemo(() => {
+    if (scopedTeacherIds === undefined) return allAttendanceRecords;
+    return allAttendanceRecords.filter((a) => scopedSubjectIds.has(a.subjectId));
+  }, [allAttendanceRecords, scopedTeacherIds, scopedSubjectIds]);
 
   useEffect(() => {
     void loadData();
@@ -125,15 +168,24 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
     }
   }, [initialSubjectId, subjects]);
 
-  // Auto-select first subject (preferring one with active enrollments)
+  const filteredSubjects = useMemo(() => {
+    return subjects.filter((s) => {
+      if (programFilter !== 'all' && s.programId !== programFilter) return false;
+      if (semesterFilter !== 'all' && String(s.semesterNumber) !== semesterFilter) return false;
+      if (teacherFilter !== 'all' && s.teacherUid !== teacherFilter) return false;
+      return true;
+    });
+  }, [subjects, programFilter, semesterFilter, teacherFilter]);
+
+  // Auto-select subject from filtered subjects
   useEffect(() => {
-    if (subjects.length === 0) {
+    if (filteredSubjects.length === 0) {
       setSelectedSubjectId('');
       return;
     }
-    const stillExists = subjects.some((s) => s.id === selectedSubjectId);
+    const stillExists = filteredSubjects.some((s) => s.id === selectedSubjectId);
     if (stillExists) return;
-    if (initialSubjectId && subjects.some((s) => s.id === initialSubjectId)) {
+    if (initialSubjectId && filteredSubjects.some((s) => s.id === initialSubjectId)) {
       setSelectedSubjectId(initialSubjectId);
       return;
     }
@@ -141,15 +193,24 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
     const enrolledSubjectIds = new Set(
       enrollments.filter((e) => e.status === 'enrolled').map((e) => e.subjectId),
     );
-    const firstWithRoster = subjects.find((s) => enrolledSubjectIds.has(s.id));
-    setSelectedSubjectId((firstWithRoster || subjects[0]).id);
-  }, [subjects, enrollments, selectedSubjectId, initialSubjectId]);
+    const firstWithRoster = filteredSubjects.find((s) => enrolledSubjectIds.has(s.id));
+    setSelectedSubjectId((firstWithRoster || filteredSubjects[0]).id);
+  }, [filteredSubjects, enrollments, selectedSubjectId, initialSubjectId]);
 
   const subjectMap = useMemo(() => {
     const map = new Map<string, SubjectRecord>();
     for (const s of subjects) map.set(s.id, s);
     return map;
   }, [subjects]);
+
+  const teacherMap = useMemo(() => {
+    const map = new Map<string, TeacherRecord>();
+    for (const tea of teachers) {
+      if (tea.userUid) map.set(tea.userUid, tea);
+      map.set(tea.id, tea);
+    }
+    return map;
+  }, [teachers]);
 
   const studentByIdMap = useMemo(() => {
     const map = new Map<string, StudentRecord>();
@@ -170,19 +231,90 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
     return map;
   }, [enrollments, students]);
 
-  // Enrolled roster for selected subject
-  const subjectRoster = useMemo(() => {
+  const selectedSubject = useMemo(
+    () => subjects.find((s) => s.id === selectedSubjectId) || null,
+    [subjects, selectedSubjectId],
+  );
+
+  // 1. Explicit enrollments in Firestore
+  const explicitEnrollments = useMemo(() => {
     if (!selectedSubjectId) return [];
-    const seen = new Set<string>();
-    const list: EnrollmentRecord[] = [];
-    for (const enr of enrollments) {
-      if (enr.subjectId === selectedSubjectId && enr.status === 'enrolled' && !seen.has(enr.studentId)) {
-        seen.add(enr.studentId);
-        list.push(enr);
-      }
-    }
-    return list.sort((a, b) => a.rollNumber.localeCompare(b.rollNumber));
+    return enrollments.filter(
+      (enr) => enr.subjectId === selectedSubjectId && enr.status === 'enrolled',
+    );
   }, [enrollments, selectedSubjectId]);
+
+  const programAliasMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of programs) {
+      const pid = p.id.toLowerCase();
+      const pcode = p.code.toLowerCase();
+      map.set(pid, pid);
+      map.set(pcode, pid);
+    }
+    return map;
+  }, [programs]);
+
+  // 2. Candidate active students from database matching program & semester
+  const candidateEligibleStudents = useMemo(() => {
+    if (!selectedSubject || students.length === 0) return [];
+    const sProgRaw = (selectedSubject.programId || '').trim().toLowerCase();
+    const sProgNorm = programAliasMap.get(sProgRaw) || sProgRaw;
+
+    return students
+      .filter((stu) => {
+        const stuProgRaw = (stu.programId || '').trim().toLowerCase();
+        const stuProgNorm = programAliasMap.get(stuProgRaw) || stuProgRaw;
+        const matchesProgram = !sProgNorm || !stuProgNorm || sProgNorm === stuProgNorm;
+        const matchesSemester =
+          Number(stu.currentSemester) === Number(selectedSubject.semesterNumber);
+        const isActive = !stu.status || stu.status.toLowerCase() === 'active';
+        return matchesProgram && matchesSemester && isActive;
+      })
+      .sort((a, b) => (a.rollNumber || '').localeCompare(b.rollNumber || ''));
+  }, [selectedSubject, students, programAliasMap]);
+
+  const studentsSemesterSummary = useMemo(() => {
+    const counts: Record<number, number> = {};
+    for (const s of students) {
+      const sem = Number(s.currentSemester) || 0;
+      counts[sem] = (counts[sem] || 0) + 1;
+    }
+    return counts;
+  }, [students]);
+
+  const isAutoDiscoveredRoster =
+    explicitEnrollments.length === 0 && candidateEligibleStudents.length > 0;
+
+  // Active roster for selected subject
+  const subjectRoster = useMemo(() => {
+    if (explicitEnrollments.length > 0) {
+      const seen = new Set<string>();
+      const list: EnrollmentRecord[] = [];
+      for (const enr of explicitEnrollments) {
+        if (!seen.has(enr.studentId)) {
+          seen.add(enr.studentId);
+          list.push(enr);
+        }
+      }
+      return list.sort((a, b) => a.rollNumber.localeCompare(b.rollNumber));
+    }
+    if (!selectedSubject) return [];
+    const matchingSem = semesters.find(
+      (s) => s.semesterNumber === selectedSubject.semesterNumber,
+    );
+    return candidateEligibleStudents.map((stu) => ({
+      id: `synth_${stu.id}_${selectedSubject.id}`,
+      studentId: stu.id,
+      studentUid: stu.userUid || '',
+      studentName: stu.fullName || stu.rollNumber,
+      rollNumber: stu.rollNumber,
+      subjectId: selectedSubject.id,
+      teacherUid: selectedSubject.teacherUid || '',
+      semesterId: matchingSem?.id || `sem-${selectedSubject.semesterNumber}`,
+      status: 'enrolled' as const,
+    }));
+  }, [explicitEnrollments, candidateEligibleStudents, selectedSubject, semesters]);
 
   // Existing records mapped by studentId for (selectedSubjectId, sessionDate)
   const existingSessionMap = useMemo(() => {
@@ -296,9 +428,37 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
     });
   };
 
+  const handleBulkEnrollNow = async () => {
+    if (!selectedSubject || candidateEligibleStudents.length === 0) return;
+    setEnrollingRoster(true);
+    setErrorMsg(null);
+    try {
+      const existingEnrollmentIds = new Set(
+        enrollments.filter((e) => e.subjectId === selectedSubject.id).map((e) => e.id),
+      );
+      const matchingSem = semesters.find(
+        (s) => s.semesterNumber === selectedSubject.semesterNumber,
+      );
+      const targetSemId =
+        matchingSem?.id || semesters[0]?.id || `sem-${selectedSubject.semesterNumber}`;
+      await bulkEnrollStudentsForSubject(
+        selectedSubject,
+        targetSemId,
+        candidateEligibleStudents,
+        existingEnrollmentIds,
+      );
+      await loadData();
+      if (onDataChanged) await onDataChanged();
+      setSavedBanner(t.attEnrolledSuccess);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to enroll class.');
+    } finally {
+      setEnrollingRoster(false);
+    }
+  };
+
   const handleSaveSheet = async () => {
     if (!selectedSubjectId || subjectRoster.length === 0 || !sessionDate) return;
-    const selectedSubject = subjectMap.get(selectedSubjectId);
     const effectiveTeacherUid =
       mode === 'teacher' ? currentUserUid : selectedSubject?.teacherUid || currentUserUid;
 
@@ -306,6 +466,28 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
     setErrorMsg(null);
     setSavedBanner(null);
     try {
+      if (
+        mode === 'admin' &&
+        selectedSubject &&
+        candidateEligibleStudents.length > 0 &&
+        explicitEnrollments.length === 0
+      ) {
+        const existingEnrollmentIds = new Set(
+          enrollments.filter((e) => e.subjectId === selectedSubject.id).map((e) => e.id),
+        );
+        const matchingSem = semesters.find(
+          (s) => s.semesterNumber === selectedSubject.semesterNumber,
+        );
+        const targetSemId =
+          matchingSem?.id || semesters[0]?.id || `sem-${selectedSubject.semesterNumber}`;
+        await bulkEnrollStudentsForSubject(
+          selectedSubject,
+          targetSemId,
+          candidateEligibleStudents,
+          existingEnrollmentIds,
+        );
+      }
+
       await saveSessionAttendanceBatch({
         subjectId: selectedSubjectId,
         teacherUid: effectiveTeacherUid,
@@ -486,8 +668,68 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
 
       {activeTab === 'sheet' ? (
         <div className="space-y-4">
-          {/* Course, Date, Search Controls */}
+          {/* Course, Program, Semester, Date, Search Controls */}
           <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-4">
+            {/* Cascading Program & Semester & Teacher Filters */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 pb-3 border-b border-slate-100">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t.attFilterProgram}
+                </label>
+                <select
+                  value={programFilter}
+                  onChange={(e) => setProgramFilter(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                >
+                  <option value="all">{t.attAllPrograms}</option>
+                  {programs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} · {language === 'ur' ? p.nameUr : p.nameEn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  {t.attFilterSemester}
+                </label>
+                <select
+                  value={semesterFilter}
+                  onChange={(e) => setSemesterFilter(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                >
+                  <option value="all">{t.attAllSemesters}</option>
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((num) => (
+                    <option key={num} value={String(num)}>
+                      {language === 'ur' ? `سمسٹر ${num}` : `Semester ${num}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {mode === 'admin' && teachers.length > 0 && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    {t.navTeachers}
+                  </label>
+                  <select
+                    value={teacherFilter}
+                    onChange={(e) => setTeacherFilter(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                  >
+                    <option value="all">{t.raFilterAll}</option>
+                    {teachers.map((tea) => (
+                      <option key={tea.id} value={tea.userUid || tea.id}>
+                        {tea.fullName}
+                        {tea.designation ? ` (${tea.designation})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
             <div className="grid gap-3 md:grid-cols-12">
               <div className="md:col-span-5">
                 <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -496,17 +738,21 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
                 <select
                   value={selectedSubjectId}
                   onChange={(e) => setSelectedSubjectId(e.target.value)}
-                  disabled={subjects.length === 0}
+                  disabled={filteredSubjects.length === 0}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none disabled:opacity-60"
                 >
-                  {subjects.length === 0 ? (
+                  {filteredSubjects.length === 0 ? (
                     <option value="">{t.attNoSubjectsDesc}</option>
                   ) : (
-                    subjects.map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        {sub.code} · {language === 'ur' ? sub.titleUr : sub.titleEn}
-                      </option>
-                    ))
+                    filteredSubjects.map((sub) => {
+                      const tea = sub.teacherUid ? teacherMap.get(sub.teacherUid) : undefined;
+                      return (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.code} · {getSubjectDisplayTitle(sub, language)}
+                          {tea ? ` (${tea.fullName})` : ''}
+                        </option>
+                      );
+                    })
                   )}
                 </select>
               </div>
@@ -579,6 +825,35 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
             )}
           </div>
 
+          {/* Auto-discovered roster alert banner */}
+          {isAutoDiscoveredRoster && (
+            <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <Sparkles className="h-5 w-5 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <p className="text-xs font-semibold text-teal-950">
+                    {t.attAutoFoundEligible} ({candidateEligibleStudents.length} {t.clsStudent})
+                  </p>
+                  <p className="mt-0.5 text-xs text-teal-800">
+                    {selectedSubject?.code} · {language === 'ur' ? 'سمسٹر' : 'Semester'}{' '}
+                    {selectedSubject?.semesterNumber}
+                  </p>
+                </div>
+              </div>
+              {mode === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => void handleBulkEnrollNow()}
+                  disabled={enrollingRoster}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
+                >
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  <span>{enrollingRoster ? t.attEnrolling : t.attQuickEnrollBtn}</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Roster Table / Cards */}
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
             {loading ? (
@@ -595,11 +870,97 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
                 <p className="mt-4 text-sm text-slate-600 leading-relaxed">{t.attNoSubjectsDesc}</p>
               </div>
             ) : filteredRoster.length === 0 ? (
-              <div className="p-10 text-center max-w-md mx-auto">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-                  <CalendarCheck className="h-5 w-5" aria-hidden="true" />
+              <div className="p-8 sm:p-10 max-w-xl mx-auto text-center space-y-4">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-800 border border-teal-200">
+                  <GraduationCap className="h-7 w-7" aria-hidden="true" />
                 </div>
-                <p className="mt-4 text-sm text-slate-600 leading-relaxed">{t.attNoStudentsDesc}</p>
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {t.attEnrollGuidanceTitle}
+                  </h3>
+                  <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {t.attEnrollGuidanceDesc}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-xs text-slate-700 text-start space-y-2">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <span className="font-medium text-slate-600">{t.attTotalStudentsInDb}:</span>
+                    <strong className="text-slate-900 font-semibold">{students.length}</strong>
+                  </div>
+                  {selectedSubject && (
+                    <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                      <span className="font-medium text-slate-600">
+                        {language === 'ur' ? 'کورس اور سمسٹر:' : 'Course & Semester:'}
+                      </span>
+                      <strong className="text-teal-800 font-semibold">
+                        {selectedSubject.code} ({language === 'ur' ? 'سمسٹر' : 'Semester'}{' '}
+                        {selectedSubject.semesterNumber})
+                      </strong>
+                    </div>
+                  )}
+                  {candidateEligibleStudents.length > 0 ? (
+                    <div className="flex items-center justify-between pt-1 text-emerald-800">
+                      <span className="font-medium">{t.attEligibleReadyToEnroll}:</span>
+                      <strong className="font-semibold">{candidateEligibleStudents.length}</strong>
+                    </div>
+                  ) : students.length > 0 ? (
+                    <div className="pt-1 text-amber-800">
+                      <p className="font-medium">{t.attMismatchSemNotice}</p>
+                      <p className="mt-1 text-[11px] text-slate-600">
+                        {language === 'ur'
+                          ? 'ڈیٹابیس میں موجود طلباء کے سمسٹرز: '
+                          : 'Students currently in DB: '}
+                        {Object.entries(studentsSemesterSummary)
+                          .map(
+                            ([sem, count]) =>
+                              `${language === 'ur' ? 'سمسٹر' : 'Semester'} ${sem} (${count})`,
+                          )
+                          .join(' · ')}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  {candidateEligibleStudents.length > 0 && mode === 'admin' ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleBulkEnrollNow()}
+                      disabled={enrollingRoster}
+                      className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-teal-800 transition-colors cursor-pointer shadow-sm disabled:opacity-60"
+                    >
+                      <UserPlus className="h-4 w-4" />
+                      <span>
+                        {enrollingRoster
+                          ? t.attEnrolling
+                          : `${t.attQuickEnrollBtn} (${candidateEligibleStudents.length})`}
+                      </span>
+                    </button>
+                  ) : null}
+
+                  {onNavigateToSection && mode === 'admin' && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToSection('exams')}
+                      className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shadow-sm"
+                    >
+                      <span>{t.attOpenClassListsBtn}</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                    </button>
+                  )}
+
+                  {onNavigateToSection && mode === 'admin' && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToSection('students')}
+                      className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shadow-sm"
+                    >
+                      <Users className="h-3.5 w-3.5 text-slate-400" />
+                      <span>{t.attOpenStudentsBtn}</span>
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <>
@@ -736,7 +1097,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
                 <option value="all">{t.exmSubject}</option>
                 {subjects.map((sub) => (
                   <option key={sub.id} value={sub.id}>
-                    {sub.code} · {language === 'ur' ? sub.titleUr : sub.titleEn}
+                    {sub.code} · {getSubjectDisplayTitle(sub, language)}
                   </option>
                 ))}
               </select>
@@ -800,7 +1161,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({
                               </span>
                               {sub && (
                                 <span className="ms-2 text-slate-500">
-                                  {language === 'ur' ? sub.titleUr : sub.titleEn}
+                                  {getSubjectDisplayTitle(sub, language)}
                                 </span>
                               )}
                             </td>

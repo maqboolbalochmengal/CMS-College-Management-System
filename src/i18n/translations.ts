@@ -383,6 +383,21 @@ export interface TranslationPack {
   attAllDates: string;
   attEligible: string;
   attShortage: string;
+  attFilterProgram: string;
+  attFilterSemester: string;
+  attAllPrograms: string;
+  attAllSemesters: string;
+  attAutoFoundEligible: string;
+  attQuickEnrollBtn: string;
+  attEnrolling: string;
+  attEnrolledSuccess: string;
+  attEnrollGuidanceTitle: string;
+  attEnrollGuidanceDesc: string;
+  attTotalStudentsInDb: string;
+  attEligibleReadyToEnroll: string;
+  attOpenClassListsBtn: string;
+  attOpenStudentsBtn: string;
+  attMismatchSemNotice: string;
   // Marks Entry & Result Submission (Stage 3 Step 3)
   mrkTitle: string;
   mrkAdminSubtitle: string;
@@ -421,6 +436,18 @@ export interface TranslationPack {
   mrkLockedBanner: string;
   mrkLockWarning: string;
   mrkStudentAvgGpa: string;
+  mrkFilterProgram: string;
+  mrkFilterSemester: string;
+  mrkFilterSubject: string;
+  mrkAllPrograms: string;
+  mrkAllSemesters: string;
+  mrkQuickCreateExam: string;
+  mrkCreateMidtermBtn: string;
+  mrkCreateFinalBtn: string;
+  mrkCreateSessionalBtn: string;
+  mrkAutoFoundEligible: string;
+  mrkQuickEnrollBtn: string;
+  mrkExamCreatedMsg: string;
   // Results & CGPA Engine (Stage 4 Step 1)
   cgpAdminTitle: string;
   cgpAdminSubtitle: string;
@@ -509,6 +536,10 @@ export interface TranslationPack {
   tpSubmittedMarksKpi: string;
   tpExportRosterCsv: string;
   tpRosterPrintHeading: string;
+  tpAdminPreviewOverviewHeading: string;
+  tpPreviewNotSignedInNote: string;
+  tpPreviewTeacherLabel: string;
+  tpPreviewAllTeachers: string;
   // Notices & Circulars Management
   ntcTitle: string;
   ntcSubtitle: string;
@@ -976,6 +1007,21 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     attAllDates: 'All Dates',
     attEligible: '75%+ Eligible',
     attShortage: 'Below 75%',
+    attFilterProgram: 'BS Program / Discipline',
+    attFilterSemester: 'Semester',
+    attAllPrograms: 'All BS Programs',
+    attAllSemesters: 'All Semesters',
+    attAutoFoundEligible: 'Found active students for this discipline & semester. You can mark attendance directly or enroll them permanently.',
+    attQuickEnrollBtn: 'Enroll Roster Formally',
+    attEnrolling: 'Enrolling class...',
+    attEnrolledSuccess: 'Class roster enrolled and synchronized successfully.',
+    attEnrollGuidanceTitle: 'Student Course Enrollment Required',
+    attEnrollGuidanceDesc: 'Students exist in the college database, but they have not been enrolled into this specific course roster yet.',
+    attTotalStudentsInDb: 'Total Students in College Database',
+    attEligibleReadyToEnroll: 'Matching Students Ready to Enroll',
+    attOpenClassListsBtn: 'Open Examinations & Class Lists',
+    attOpenStudentsBtn: 'Open Students Management',
+    attMismatchSemNotice: 'Students in database belong to other semesters or programs. Verify student records or adjust course semester.',
     mrkTitle: 'Marks Entry & Result Submission',
     mrkAdminSubtitle: 'Enter or review examination marks, monitor faculty submissions, unlock revisions, and publish official BS results to students.',
     mrkTeacherSubtitle: 'Select a scheduled course exam to enter draft marks, auto-calculate BS grades, and lock final submissions.',
@@ -1013,6 +1059,18 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     mrkLockedBanner: 'Marks for this exam are locked after submission. Contact an administrator to unlock if revision is needed.',
     mrkLockWarning: 'Submitting locks marks from further teacher edits until an administrator unlocks or publishes them.',
     mrkStudentAvgGpa: 'Average Grade Point',
+    mrkFilterProgram: 'BS Program / Discipline',
+    mrkFilterSemester: 'Semester',
+    mrkFilterSubject: 'Subject / Course',
+    mrkAllPrograms: 'All BS Programs',
+    mrkAllSemesters: 'All Semesters',
+    mrkQuickCreateExam: 'Quick Schedule Exam',
+    mrkCreateMidtermBtn: '+ Midterm (50 Marks)',
+    mrkCreateFinalBtn: '+ Final Exam (100 Marks)',
+    mrkCreateSessionalBtn: '+ Sessional (25 Marks)',
+    mrkAutoFoundEligible: 'Active students detected for this course. Enter marks below, and roster will be saved permanently.',
+    mrkQuickEnrollBtn: 'Enroll Students to Exam',
+    mrkExamCreatedMsg: 'Examination created successfully. Marks sheet is now active.',
     cgpAdminTitle: 'Results & CGPA Calculation Engine',
     cgpAdminSubtitle: 'Compute credit-weighted Semester GPAs (SGPA) and Cumulative GPAs (CGPA), verify academic probation thresholds, and sync official CGPAs to BS student records.',
     cgpStudentTitle: 'CGPA & Academic Standing',
@@ -1097,6 +1155,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     tpSubmittedMarksKpi: 'Submitted / Locked Marks',
     tpExportRosterCsv: 'Export CSV',
     tpRosterPrintHeading: 'Official Course Class Roster',
+    tpAdminPreviewOverviewHeading: 'Faculty Profile Preview',
+    tpPreviewNotSignedInNote: 'This teacher has not signed in to the portal yet; subjects assigned to their record are shown below.',
+    tpPreviewTeacherLabel: 'Admin Teacher Preview',
+    tpPreviewAllTeachers: 'All Teachers (Combined)',
     ntcTitle: 'Institutional Notices & Circulars',
     ntcSubtitle: 'Publish bilingual English and Urdu announcements directly to Admin, Teacher, and Student portals.',
     ntcAddBtn: 'Publish Notice',
@@ -1560,6 +1622,21 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     attAllDates: 'تمام تاریخیں',
     attEligible: '75%+ اہل',
     attShortage: '75% سے کم',
+    attFilterProgram: 'بی ایس پروگرام / ڈسپلن',
+    attFilterSemester: 'سمسٹر',
+    attAllPrograms: 'تمام پروگرامز',
+    attAllSemesters: 'تمام سمسٹرز',
+    attAutoFoundEligible: 'اس ڈسپلن اور سمسٹر کے فعال طلباء خودکار طور پر مل گئے ہیں۔ آپ براہ راست حاضری لگا سکتے ہیں یا مستقل انرول کر سکتے ہیں۔',
+    attQuickEnrollBtn: 'کلاس باقاعدہ انرول کریں',
+    attEnrolling: 'انرول ہو رہا ہے...',
+    attEnrolledSuccess: 'کلاس روسٹر باقاعدہ انرول اور سنک ہو گیا۔',
+    attEnrollGuidanceTitle: 'سبجیکٹ کلاس لسٹ میں داخلہ (Enrollment) ضروری ہے',
+    attEnrollGuidanceDesc: 'کالج ڈیٹابیس میں طلباء موجود ہیں، لیکن اس مخصوص مضمون کی کلاس لسٹ میں ابھی داخلہ نہیں ہوا۔',
+    attTotalStudentsInDb: 'کالج ڈیٹابیس میں کل طلباء',
+    attEligibleReadyToEnroll: 'اس کلاس کے لیے تیار اہل طلباء',
+    attOpenClassListsBtn: 'امتحانات اور کلاس لسٹ کھولیں',
+    attOpenStudentsBtn: 'طلباء کا انتظام کھولیں',
+    attMismatchSemNotice: 'ڈیٹابیس کے طلباء دوسرے سمسٹرز یا پروگرام میں درج ہیں۔ طلباء کے ریکارڈ کا سمسٹر چیک کریں یا اوپر فلٹر تبدیل کریں۔',
     mrkTitle: 'نمبروں کا اندراج اور نتائج جمع کرانا',
     mrkAdminSubtitle: 'امتحانی نمبرز درج یا جائزہ لیں، اساتذہ کے جمع کردہ نتائج کی نگرانی کریں، ترمیم کھولیں اور طلباء کے لیے سرکاری نتائج شائع کریں۔',
     mrkTeacherSubtitle: 'شیڈول شدہ کورس امتحان منتخب کر کے مسودہ نمبرز درج کریں، خودکار گریڈ دیکھیں اور حتمی نتیجہ لاک کر کے جمع کرائیں۔',
@@ -1597,6 +1674,18 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     mrkLockedBanner: 'جمع کرانے کے بعد اس امتحان کے نمبرز لاک ہیں۔ ترمیم کے لیے ایڈمن سے ان لاک کروائیں۔',
     mrkLockWarning: 'حتمی طور پر جمع کرانے کے بعد استاد مزید تبدیلی نہیں کر سکے گا جب تک ایڈمن ان لاک نہ کرے۔',
     mrkStudentAvgGpa: 'اوسط گریڈ پوائنٹ',
+    mrkFilterProgram: 'بی ایس پروگرام / ڈسپلن',
+    mrkFilterSemester: 'سمسٹر',
+    mrkFilterSubject: 'سبجیکٹ / کورس',
+    mrkAllPrograms: 'تمام پروگرامز',
+    mrkAllSemesters: 'تمام سمسٹرز',
+    mrkQuickCreateExam: 'فوری امتحان بنائیں',
+    mrkCreateMidtermBtn: '+ مڈٹرم امتحان (50 نمبرز)',
+    mrkCreateFinalBtn: '+ فائنل امتحان (100 نمبرز)',
+    mrkCreateSessionalBtn: '+ سیشنل امتحان (25 نمبرز)',
+    mrkAutoFoundEligible: 'اس کورس کے فعال طلباء دستیاب ہیں۔ نمبرز درج کریں، روسٹر خودکار طور پر محفوظ ہو جائے گا۔',
+    mrkQuickEnrollBtn: 'امتحان میں طلباء داخل کریں',
+    mrkExamCreatedMsg: 'امتحان کامیابی سے بن گیا اور مارکس انٹری شیٹ کھل گئی۔',
     cgpAdminTitle: 'نتائج اور سی جی پی اے انجن',
     cgpAdminSubtitle: 'کریڈٹ آورز کے مطابق سمسٹر جی پی اے (SGPA) اور مجموعی سی جی پی اے (CGPA) کا حساب لگائیں، تعلیمی معیار جانچیں اور طلباء کے ریکارڈ اپ ڈیٹ کریں۔',
     cgpStudentTitle: 'سی جی پی اے اور تعلیمی حیثیت',
@@ -1681,6 +1770,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     tpSubmittedMarksKpi: 'جمع شدہ / لاک نمبرز',
     tpExportRosterCsv: 'CSV برآمد کریں',
     tpRosterPrintHeading: 'سرکاری کورس کلاس فہرست',
+    tpAdminPreviewOverviewHeading: 'استاد پروفائل کا پیش نظارہ',
+    tpPreviewNotSignedInNote: 'اس استاد نے ابھی تک پورٹل میں سائن ان نہیں کیا؛ ان کے ریکارڈ سے منسلک کورسز نیچے دکھائے جا رہے ہیں۔',
+    tpPreviewTeacherLabel: 'ایڈمن استاد پیش نظارہ',
+    tpPreviewAllTeachers: 'تمام اساتذہ (مشترکہ)',
     ntcTitle: 'ادارہ جاتی اعلانات اور سرکلرز',
     ntcSubtitle: 'انگریزی اور اردو میں دو لسانی اعلانات براہ راست ایڈمن، استاد اور طالب علم پورٹلز پر شائع کریں۔',
     ntcAddBtn: 'نیا اعلان شائع کریں',

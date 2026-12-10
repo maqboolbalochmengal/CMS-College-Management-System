@@ -9,6 +9,7 @@ import {
   consumeGoogleRedirectResult,
   fetchCollegeSettings,
   formatFirebaseAuthError,
+  resetAuthSession,
   resolveOrCreateUserProfile,
   signInWithGooglePopup,
   signInWithGoogleRedirect,
@@ -149,9 +150,22 @@ function PortalRouter() {
 
   const handleSignOut = async () => {
     await signOutPortal();
+    setFirebaseUser(null);
     setUserProfile(null);
+    setCollegeSettings(null);
     setBackendSession(null);
     setAuthError(null);
+    setPopupBlocked(false);
+  };
+
+  const handleResetSession = async () => {
+    await resetAuthSession();
+    setFirebaseUser(null);
+    setUserProfile(null);
+    setCollegeSettings(null);
+    setBackendSession(null);
+    setAuthError(null);
+    setPopupBlocked(false);
   };
 
   const handleRefreshAccess = async () => {
@@ -190,6 +204,7 @@ function PortalRouter() {
           onChangeLanguage={handleLanguageChange}
           onSignIn={handleSignIn}
           onSignInRedirect={handleSignInRedirect}
+          onResetSession={handleResetSession}
           authError={authError}
           popupBlocked={popupBlocked}
           isSigningIn={isSigningIn || isLoadingProfile}

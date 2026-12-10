@@ -39,6 +39,7 @@ import {
 } from '../../firebase/subjectService';
 import {
   getMyTeacherRecord,
+  listTeachers,
   updateOwnTeacherQualification,
 } from '../../firebase/teacherService';
 import {TranslationPack} from '../../i18n/translations';
@@ -51,6 +52,8 @@ import {
   ExamRecord,
   ExamType,
   FIELD_LIMITS,
+  formatProgramOptionLabel,
+  getSubjectDisplayTitle,
   LanguageCode,
   MarkRecord,
   PortalNotification,
@@ -112,15 +115,17 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
 
   const [notifications, setNotifications] = useState<PortalNotification[]>([]);
   const [teacherRecord, setTeacherRecord] = useState<TeacherRecord | null>(null);
+  const [teachersList, setTeachersList] = useState<TeacherRecord[]>([]);
+  const [previewTeacherId, setPreviewTeacherId] = useState<string>('auto');
   const [loadingRecord, setLoadingRecord] = useState(false);
 
-  const [assignedSubjects, setAssignedSubjects] = useState<SubjectRecord[]>([]);
+  const [rawAssignedSubjects, setRawAssignedSubjects] = useState<SubjectRecord[]>([]);
   const [programs, setPrograms] = useState<BSProgram[]>([]);
   const [semesters, setSemesters] = useState<AcademicSemester[]>([]);
-  const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([]);
-  const [scheduledExams, setScheduledExams] = useState<ExamRecord[]>([]);
-  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
-  const [markRecords, setMarkRecords] = useState<MarkRecord[]>([]);
+  const [rawEnrollments, setRawEnrollments] = useState<EnrollmentRecord[]>([]);
+  const [rawScheduledExams, setRawScheduledExams] = useState<ExamRecord[]>([]);
+  const [rawAttendanceRecords, setRawAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [rawMarkRecords, setRawMarkRecords] = useState<MarkRecord[]>([]);
   const [loadingAcademic, setLoadingAcademic] = useState(false);
 
   const [classSubjectFilter, setClassSubjectFilter] = useState('all');
@@ -146,7 +151,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
     }
 
     try {
-      const [notes, progs, sems, subs, enrs, exms, atts, mrks] = await Promise.all([
+      const [notes, progs, sems, subs, enrs, exms, atts, mrks, allTeas] = await Promise.all([
         listNotificationsForRole('teacher', isAdminPreview),
         listActivePrograms(isAdminPreview),
         listActiveSemesters(isAdminPreview),
@@ -155,15 +160,17 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
         isAdminPreview ? listAllExamsAdmin() : listExamsForTeacher(userProfile.uid),
         isAdminPreview ? listAllAttendanceAdmin() : listAttendanceForTeacher(userProfile.uid),
         isAdminPreview ? listAllMarksAdmin() : listMarksForTeacher(userProfile.uid),
+        isAdminPreview ? listTeachers() : Promise.resolve<TeacherRecord[]>([]),
       ]);
       setNotifications(notes);
       setPrograms(progs);
       setSemesters(sems);
-      setAssignedSubjects(subs);
-      setEnrollments(enrs);
-      setScheduledExams(exms);
-      setAttendanceRecords(atts);
-      setMarkRecords(mrks);
+      setRawAssignedSubjects(subs);
+      setRawEnrollments(enrs);
+      setRawScheduledExams(exms);
+      setRawAttendanceRecords(atts);
+      setRawMarkRecords(mrks);
+      setTeachersList(allTeas);
     } finally {
       setLoadingAcademic(false);
     }
@@ -172,6 +179,67 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
   useEffect(() => {
     void loadTeacherWorkspaceData();
   }, [loadTeacherWorkspaceData]);
+
+  const effectivePreviewId = useMemo(() => {
+    if (userProfile.role !== 'admin') return 'self';
+    if (previewTeacherId === 'auto') {
+      return teachersList[0]?.id || 'all';
+    }
+    if (previewTeacherId !== 'all' && !teachersList.some((tea) => tea.id === previewTeacherId)) {
+      return teachersList[0]?.id || 'all';
+    }
+    return previewTeacherId;
+  }, [userProfile.role, previewTeacherId, teachersList]);
+
+  const selectedPreviewTeacher = useMemo(() => {
+    if (userProfile.role !== 'admin' || effectivePreviewId === 'all') return null;
+    return teachersList.find((tea) => tea.id === effectivePreviewId) || null;
+  }, [userProfile.role, effectivePreviewId, teachersList]);
+
+  const activeTeacherRecord =
+    userProfile.role === 'admin' ? selectedPreviewTeacher : teacherRecord;
+
+  const previewScopedTeacherIds: string[] | undefined = useMemo(() => {
+    if (userProfile.role !== 'admin' || !selectedPreviewTeacher) return undefined;
+    return selectedPreviewTeacher.userUid
+      ? [selectedPreviewTeacher.id, selectedPreviewTeacher.userUid]
+      : [selectedPreviewTeacher.id];
+  }, [userProfile.role, selectedPreviewTeacher]);
+
+  const assignedSubjects = useMemo(() => {
+    if (previewScopedTeacherIds === undefined) return rawAssignedSubjects;
+    return rawAssignedSubjects.filter((s) => previewScopedTeacherIds.includes(s.teacherUid));
+  }, [rawAssignedSubjects, previewScopedTeacherIds]);
+
+  const scopedSubjectIds = useMemo(
+    () => new Set(assignedSubjects.map((s) => s.id)),
+    [assignedSubjects],
+  );
+
+  const enrollments = useMemo(() => {
+    if (previewScopedTeacherIds === undefined) return rawEnrollments;
+    return rawEnrollments.filter((enr) => scopedSubjectIds.has(enr.subjectId));
+  }, [rawEnrollments, previewScopedTeacherIds, scopedSubjectIds]);
+
+  const scheduledExams = useMemo(() => {
+    if (previewScopedTeacherIds === undefined) return rawScheduledExams;
+    return rawScheduledExams.filter((ex) => scopedSubjectIds.has(ex.subjectId));
+  }, [rawScheduledExams, previewScopedTeacherIds, scopedSubjectIds]);
+
+  const attendanceRecords = useMemo(() => {
+    if (previewScopedTeacherIds === undefined) return rawAttendanceRecords;
+    return rawAttendanceRecords.filter((att) => scopedSubjectIds.has(att.subjectId));
+  }, [rawAttendanceRecords, previewScopedTeacherIds, scopedSubjectIds]);
+
+  const scopedExamIds = useMemo(
+    () => new Set(scheduledExams.map((ex) => ex.id)),
+    [scheduledExams],
+  );
+
+  const markRecords = useMemo(() => {
+    if (previewScopedTeacherIds === undefined) return rawMarkRecords;
+    return rawMarkRecords.filter((m) => scopedExamIds.has(m.examId));
+  }, [rawMarkRecords, previewScopedTeacherIds, scopedExamIds]);
 
   const programMap = useMemo(() => {
     const map = new Map<string, BSProgram>();
@@ -317,7 +385,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
         enr.rollNumber,
         enr.studentName,
         sub?.code || enr.subjectId,
-        sub ? (language === 'ur' ? sub.titleUr : sub.titleEn) : '',
+        sub ? getSubjectDisplayTitle(sub, language) : '',
         sem?.code || enr.semesterId,
         enr.status,
         pct,
@@ -337,8 +405,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
   ];
 
   const teacherStatusLabel = () => {
-    if (!teacherRecord) return t.statusActive;
-    switch (teacherRecord.status) {
+    if (!activeTeacherRecord) return t.statusActive;
+    switch (activeTeacherRecord.status) {
       case 'active':
         return t.tmStatusActive;
       case 'on_leave':
@@ -426,18 +494,28 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
           <div>
             <p className="text-xs font-medium text-teal-700">{t.portalTeacherTitle}</p>
             <h2 className="mt-1 text-lg font-semibold text-slate-900">
-              {teacherRecord?.fullName || userProfile.displayName}
+              {activeTeacherRecord?.fullName ||
+                (userProfile.role === 'admin'
+                  ? t.tpAdminPreviewOverviewHeading
+                  : userProfile.displayName)}
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              {teacherRecord?.email || userProfile.email} ·{' '}
-              {teacherRecord?.department || userProfile.department || 'Faculty Department'}
+              {activeTeacherRecord
+                ? `${activeTeacherRecord.email || '—'} · ${
+                    activeTeacherRecord.department || 'Faculty Department'
+                  }`
+                : `${userProfile.email} · ${
+                    userProfile.role === 'admin'
+                      ? `${teachersList.length} ${t.tmTotalTeachers}`
+                      : userProfile.department || 'Faculty Department'
+                  }`}
             </p>
           </div>
-          {teacherRecord && (
+          {activeTeacherRecord && (
             <div className="text-end">
               <p className="text-xs text-slate-500">{t.tmEmployeeCode}</p>
               <p className="font-mono text-sm font-semibold text-teal-800">
-                {teacherRecord.employeeCode}
+                {activeTeacherRecord.employeeCode || '—'}
               </p>
             </div>
           )}
@@ -445,19 +523,19 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
 
         {loadingRecord ? (
           <div className="mt-6 h-16 rounded-lg bg-slate-100 animate-pulse" />
-        ) : teacherRecord ? (
+        ) : activeTeacherRecord ? (
           <div className="mt-6 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 pt-6 border-t border-slate-100">
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                 <p className="text-xs text-slate-500">{t.tmDesignation}</p>
                 <p className="mt-1 text-sm font-semibold text-slate-900">
-                  {teacherRecord.designation || '—'}
+                  {activeTeacherRecord.designation || '—'}
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                 <p className="text-xs text-slate-500">{t.tmDepartment}</p>
                 <p className="mt-1 text-sm font-semibold text-slate-900">
-                  {teacherRecord.department || '—'}
+                  {activeTeacherRecord.department || '—'}
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
@@ -468,13 +546,13 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
                 <p className="text-xs text-slate-500">{t.tmQualification}</p>
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-slate-900 truncate">
-                    {teacherRecord.qualification || '—'}
+                    {activeTeacherRecord.qualification || '—'}
                   </p>
-                  {teacherRecord.userUid === userProfile.uid && !editingQual && (
+                  {activeTeacherRecord.userUid === userProfile.uid && !editingQual && (
                     <button
                       type="button"
                       onClick={() => {
-                        setQualDraft(teacherRecord.qualification || '');
+                        setQualDraft(activeTeacherRecord.qualification || '');
                         setEditingQual(true);
                         setQualSaved(false);
                       }}
@@ -577,7 +655,11 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
           <div className="p-8 text-center max-w-md mx-auto">
             <p className="text-sm font-medium text-slate-900">{t.subEmptyTitle}</p>
             <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-              {t.subNoAssignedSubjectsDesc}
+              {userProfile.role === 'admin' &&
+              activeTeacherRecord &&
+              !activeTeacherRecord.userUid
+                ? t.tpPreviewNotSignedInNote
+                : t.subNoAssignedSubjectsDesc}
             </p>
           </div>
         ) : (
@@ -605,7 +687,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
                       </span>
                     </div>
                     <h3 className="mt-1 text-sm font-semibold text-slate-900 truncate">
-                      {language === 'ur' ? sub.titleUr : sub.titleEn}
+                      {getSubjectDisplayTitle(sub, language)}
                     </h3>
                     <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500 tabular-nums">
                       <span>
@@ -682,7 +764,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
           {t.navAssignedSubjects}
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          {teacherRecord?.department || userProfile.department || t.portalTeacherTitle}
+          {activeTeacherRecord?.department ||
+            (userProfile.role === 'admin'
+              ? t.tpAdminPreviewOverviewHeading
+              : userProfile.department || t.portalTeacherTitle)}
         </p>
       </div>
 
@@ -751,15 +836,17 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
                         </td>
                         <td className="px-4 py-3">
                           <div className="font-medium text-slate-900">
-                            {language === 'ur' ? sub.titleUr : sub.titleEn}
+                            {getSubjectDisplayTitle(sub, language)}
                           </div>
-                          <div className="text-xs text-slate-500">
-                            {language === 'ur' ? sub.titleEn : sub.titleUr}
-                          </div>
+                          {sub.titleEn.trim() && sub.titleUr.trim() && (
+                            <div className="text-xs text-slate-500">
+                              {language === 'ur' ? sub.titleEn : sub.titleUr}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-700">
                           {prog
-                            ? `${prog.code} · ${language === 'ur' ? prog.nameUr : prog.nameEn}`
+                            ? formatProgramOptionLabel(prog, language)
                             : sub.programId}
                         </td>
                         <td className="px-4 py-3 text-end tabular-nums text-slate-800">
@@ -828,7 +915,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
                       <div>
                         <p className="font-mono text-xs font-semibold text-teal-800">{sub.code}</p>
                         <h3 className="text-sm font-semibold text-slate-900">
-                          {language === 'ur' ? sub.titleUr : sub.titleEn}
+                          {getSubjectDisplayTitle(sub, language)}
                         </h3>
                       </div>
                       <span
@@ -931,12 +1018,14 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
           <h2 className="text-lg font-bold text-slate-900">{t.tpRosterPrintHeading}</h2>
           <p className="text-xs text-slate-600 mt-1">
             {selectedSubject
-              ? `${selectedSubject.code} · ${
-                  language === 'ur' ? selectedSubject.titleUr : selectedSubject.titleEn
-                }`
+              ? `${selectedSubject.code} · ${getSubjectDisplayTitle(selectedSubject, language)}`
               : t.navAssignedSubjects}{' '}
-            · {teacherRecord?.fullName || userProfile.displayName} ·{' '}
-            {collegeSettings?.currentAcademicSession || 'Fall 2026'}
+            ·{' '}
+            {activeTeacherRecord?.fullName ||
+              (userProfile.role === 'admin'
+                ? t.tpAdminPreviewOverviewHeading
+                : userProfile.displayName)}{' '}
+            · {collegeSettings?.currentAcademicSession || 'Fall 2026'}
           </p>
         </div>
 
@@ -986,7 +1075,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
               <option value="all">{t.exmSubject}</option>
               {assignedSubjects.map((sub) => (
                 <option key={sub.id} value={sub.id}>
-                  {sub.code} · {language === 'ur' ? sub.titleUr : sub.titleEn}
+                  {sub.code} · {getSubjectDisplayTitle(sub, language)}
                 </option>
               ))}
             </select>
@@ -1049,7 +1138,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
                             </span>
                             {sub && (
                               <span className="ms-2 text-slate-500">
-                                {language === 'ur' ? sub.titleUr : sub.titleEn}
+                                {getSubjectDisplayTitle(sub, language)}
                               </span>
                             )}
                           </td>
@@ -1114,7 +1203,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
                         <span>
                           {sub
-                            ? `${sub.code} · ${language === 'ur' ? sub.titleUr : sub.titleEn}`
+                            ? `${sub.code} · ${getSubjectDisplayTitle(sub, language)}`
                             : enr.subjectId}
                         </span>
                         {attPct !== null && (
@@ -1188,6 +1277,34 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
       onSwitchPortalPreview={onSwitchPortalPreview}
       onSignOut={onSignOut}
     >
+      {userProfile.role === 'admin' && (
+        <div className="mb-6 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 print:hidden">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-teal-900">{t.tpPreviewTeacherLabel}</p>
+            {selectedPreviewTeacher && !selectedPreviewTeacher.userUid && (
+              <p className="mt-0.5 text-xs text-amber-800">{t.tpPreviewNotSignedInNote}</p>
+            )}
+          </div>
+          <select
+            value={effectivePreviewId}
+            onChange={(e) => {
+              setPreviewTeacherId(e.target.value);
+              setFocusedSubjectId(undefined);
+              setClassSubjectFilter('all');
+            }}
+            className="rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-900 focus:border-teal-700 focus:outline-none min-w-60"
+          >
+            <option value="all">{t.tpPreviewAllTeachers}</option>
+            {teachersList.map((tea) => (
+              <option key={tea.id} value={tea.id}>
+                {tea.fullName}
+                {tea.designation ? ` · ${tea.designation}` : ''}
+                {tea.email ? ` (${tea.email})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {activeSection === 'profile' ? (
         renderFacultyOverview()
       ) : activeSection === 'subjects' ? (
@@ -1200,7 +1317,12 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
           language={language}
           mode={userProfile.role === 'admin' ? 'admin' : 'teacher'}
           currentUserUid={userProfile.uid}
+          scopedTeacherIds={previewScopedTeacherIds}
+          programs={programs}
+          semesters={semesters}
+          teachers={teachersList}
           initialSubjectId={focusedSubjectId}
+          onNavigateToSection={setActiveSection}
           onDataChanged={loadTeacherWorkspaceData}
         />
       ) : (
@@ -1209,9 +1331,13 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
           language={language}
           mode={userProfile.role === 'admin' ? 'admin' : 'teacher'}
           currentUserUid={userProfile.uid}
+          scopedTeacherIds={previewScopedTeacherIds}
+          programs={programs}
+          semesters={semesters}
+          teachers={teachersList}
           initialTab={activeSection === 'submission' ? 'submission' : 'entry'}
           initialSubjectId={focusedSubjectId}
-          semesters={semesters}
+          onNavigateToSection={setActiveSection}
           onDataChanged={loadTeacherWorkspaceData}
         />
       )}

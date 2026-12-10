@@ -320,13 +320,15 @@ export async function bulkEnrollStudentsForSubject(
     throw new Error('Valid subject and semester are required.');
   }
 
-  const eligible = students.filter(
-    (s) =>
-      s.status === 'active' &&
-      s.programId === subject.programId &&
-      s.currentSemester === subject.semesterNumber &&
-      !existingEnrollmentIds.has(buildEnrollmentDocId(s.id, subject.id, semesterId)),
-  );
+  const eligible = students.filter((s) => {
+    const active = !s.status || s.status.toLowerCase() === 'active';
+    const sProg = (subject.programId || '').trim().toLowerCase();
+    const stuProg = (s.programId || '').trim().toLowerCase();
+    const progMatch = !sProg || !stuProg || sProg === stuProg;
+    const semMatch = Number(s.currentSemester) === Number(subject.semesterNumber);
+    const docId = buildEnrollmentDocId(s.id, subject.id, semesterId);
+    return active && progMatch && semMatch && !existingEnrollmentIds.has(docId);
+  });
 
   if (eligible.length === 0) {
     return 0;
@@ -340,7 +342,7 @@ export async function bulkEnrollStudentsForSubject(
     batch.set(doc(db, 'enrollments', enrollmentId), {
       studentId: stu.id,
       studentUid: (stu.userUid || '').slice(0, FIELD_LIMITS.uidMax),
-      studentName: stu.fullName.slice(0, FIELD_LIMITS.displayNameMax),
+      studentName: (stu.fullName.trim() || stu.rollNumber).slice(0, FIELD_LIMITS.displayNameMax),
       rollNumber: stu.rollNumber.slice(0, FIELD_LIMITS.rollNumberMax),
       subjectId: subject.id,
       teacherUid: (subject.teacherUid || '').slice(0, FIELD_LIMITS.uidMax),
@@ -395,6 +397,57 @@ export async function syncTeacherAssignmentForSubject(
     }
 
     if (count > 0) {
+      await batch.commit();
+    }
+  } catch {
+    // Non-blocking sync
+  }
+}
+
+export async function migrateTeacherAssignmentsToUid(
+  teacherId: string,
+  userUid: string,
+): Promise<void> {
+  const cleanTeacherId = teacherId.trim();
+  const cleanUid = userUid.trim().slice(0, FIELD_LIMITS.uidMax);
+  if (!cleanTeacherId || !cleanUid || cleanTeacherId === cleanUid) return;
+  if (!VALID_ID_REGEX.test(cleanTeacherId) || !VALID_ID_REGEX.test(cleanUid)) return;
+
+  try {
+    const [subSnap, enrSnap, exmSnap, attSnap, mrkSnap] = await Promise.all([
+      getDocs(
+        query(collection(db, 'subjects'), where('teacherUid', '==', cleanTeacherId), limit(250)),
+      ),
+      getDocs(
+        query(collection(db, 'enrollments'), where('teacherUid', '==', cleanTeacherId), limit(250)),
+      ),
+      getDocs(
+        query(collection(db, 'exams'), where('teacherUid', '==', cleanTeacherId), limit(150)),
+      ),
+      getDocs(
+        query(collection(db, 'attendance'), where('teacherUid', '==', cleanTeacherId), limit(250)),
+      ),
+      getDocs(
+        query(collection(db, 'marks'), where('teacherUid', '==', cleanTeacherId), limit(250)),
+      ),
+    ]);
+
+    const refs = [
+      ...subSnap.docs.map((d) => doc(db, 'subjects', d.id)),
+      ...enrSnap.docs.map((d) => doc(db, 'enrollments', d.id)),
+      ...exmSnap.docs.map((d) => doc(db, 'exams', d.id)),
+      ...attSnap.docs.map((d) => doc(db, 'attendance', d.id)),
+      ...mrkSnap.docs.map((d) => doc(db, 'marks', d.id)),
+    ];
+
+    for (let i = 0; i < refs.length; i += 350) {
+      const batch = writeBatch(db);
+      for (const ref of refs.slice(i, i + 350)) {
+        batch.update(ref, {
+          teacherUid: cleanUid,
+          updatedAt: serverTimestamp(),
+        });
+      }
       await batch.commit();
     }
   } catch {

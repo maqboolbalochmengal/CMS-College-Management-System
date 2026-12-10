@@ -31,6 +31,8 @@ import {
   EnrollmentStatus,
   ExamRecord,
   ExamType,
+  formatSemesterOptionLabel,
+  getSubjectDisplayTitle,
   LanguageCode,
   StudentRecord,
   SubjectRecord,
@@ -175,7 +177,8 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
         enr.rollNumber.toLowerCase().includes(q) ||
         enr.studentName.toLowerCase().includes(q) ||
         (sub?.code || '').toLowerCase().includes(q) ||
-        (sub?.titleEn || '').toLowerCase().includes(q)
+        (sub?.titleEn || '').toLowerCase().includes(q) ||
+        (sub?.titleUr || '').toLowerCase().includes(q)
       );
     });
   }, [enrollments, searchTerm, subjectFilter, semesterFilter, subjectMap]);
@@ -183,13 +186,15 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
   const bulkEligibleCount = useMemo(() => {
     const sub = subjectMap.get(bulkSubjectId);
     if (!sub || !bulkSemesterId) return 0;
-    return students.filter(
-      (s) =>
-        s.status === 'active' &&
-        s.programId === sub.programId &&
-        s.currentSemester === sub.semesterNumber &&
-        !existingEnrollmentIds.has(buildEnrollmentDocId(s.id, sub.id, bulkSemesterId)),
-    ).length;
+    const sProg = (sub.programId || '').trim().toLowerCase();
+    return students.filter((s) => {
+      const active = !s.status || s.status.toLowerCase() === 'active';
+      const stuProg = (s.programId || '').trim().toLowerCase();
+      const progMatch = !sProg || !stuProg || sProg === stuProg;
+      const semMatch = Number(s.currentSemester) === Number(sub.semesterNumber);
+      const docId = buildEnrollmentDocId(s.id, sub.id, bulkSemesterId);
+      return active && progMatch && semMatch && !existingEnrollmentIds.has(docId);
+    }).length;
   }, [bulkSubjectId, bulkSemesterId, subjectMap, students, existingEnrollmentIds]);
 
   const examTypeLabel = (type: ExamType) => {
@@ -305,7 +310,7 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
       await upsertEnrollment({
         studentId: stu.id,
         studentUid: stu.userUid || '',
-        studentName: stu.fullName,
+        studentName: stu.fullName.trim() || stu.rollNumber,
         rollNumber: stu.rollNumber,
         subjectId: sub.id,
         teacherUid: sub.teacherUid || '',
@@ -472,7 +477,7 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
                 <option value="all">{t.exmSubject}</option>
                 {subjects.map((sub) => (
                   <option key={sub.id} value={sub.id}>
-                    {sub.code} · {language === 'ur' ? sub.titleUr : sub.titleEn}
+                    {sub.code} · {getSubjectDisplayTitle(sub, language)}
                   </option>
                 ))}
               </select>
@@ -565,12 +570,12 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
                               {sub?.code || ex.subjectId}
                             </span>
                             <div className="font-medium text-slate-900">
-                              {sub ? (language === 'ur' ? sub.titleUr : sub.titleEn) : ex.subjectId}
+                              {sub ? getSubjectDisplayTitle(sub, language) : ex.subjectId}
                             </div>
                           </td>
                           <td className="px-4 py-3 text-xs text-slate-700">
                             {sem
-                              ? `${sem.code} · ${language === 'ur' ? sem.titleUr : sem.titleEn}`
+                              ? formatSemesterOptionLabel(sem, language)
                               : ex.semesterId}
                           </td>
                           <td className="px-4 py-3 text-xs font-medium text-slate-900">
@@ -648,7 +653,7 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
                             {sub?.code || ex.subjectId}
                           </p>
                           <h3 className="text-sm font-semibold text-slate-900">
-                            {sub ? (language === 'ur' ? sub.titleUr : sub.titleEn) : ex.subjectId}
+                            {sub ? getSubjectDisplayTitle(sub, language) : ex.subjectId}
                           </h3>
                         </div>
                         <span
@@ -758,7 +763,7 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
                           </span>
                           {sub && (
                             <span className="ms-2 text-slate-500">
-                              {language === 'ur' ? sub.titleUr : sub.titleEn}
+                              {getSubjectDisplayTitle(sub, language)}
                             </span>
                           )}
                         </td>
@@ -834,7 +839,7 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
                       </span>
                     </div>
                     <p className="text-xs text-slate-600">
-                      {sub ? `${sub.code} · ${language === 'ur' ? sub.titleUr : sub.titleEn}` : enr.subjectId}
+                      {sub ? `${sub.code} · ${getSubjectDisplayTitle(sub, language)}` : enr.subjectId}
                     </p>
                   </div>
                 );
@@ -888,7 +893,7 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
                   >
                     {subjects.map((sub) => (
                       <option key={sub.id} value={sub.id}>
-                        {sub.code} · {language === 'ur' ? sub.titleUr : sub.titleEn}
+                        {sub.code} · {getSubjectDisplayTitle(sub, language)}
                       </option>
                     ))}
                   </select>
@@ -906,7 +911,7 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
                   >
                     {semesters.map((sem) => (
                       <option key={sem.id} value={sem.id}>
-                        {sem.code} · {language === 'ur' ? sem.titleUr : sem.titleEn}
+                        {formatSemesterOptionLabel(sem, language)}
                       </option>
                     ))}
                   </select>
@@ -1024,7 +1029,8 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
                 >
                   {students.map((stu) => (
                     <option key={stu.id} value={stu.id}>
-                      {stu.rollNumber} · {stu.fullName}
+                      {stu.rollNumber}
+                      {stu.fullName ? ` · ${stu.fullName}` : ''}
                     </option>
                   ))}
                 </select>
@@ -1042,7 +1048,7 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
                 >
                   {subjects.map((sub) => (
                     <option key={sub.id} value={sub.id}>
-                      {sub.code} · {language === 'ur' ? sub.titleUr : sub.titleEn}
+                      {sub.code} · {getSubjectDisplayTitle(sub, language)}
                     </option>
                   ))}
                 </select>
@@ -1153,7 +1159,7 @@ export const ExaminationsManagementView: React.FC<ExaminationsManagementViewProp
                 >
                   {semesters.map((sem) => (
                     <option key={sem.id} value={sem.id}>
-                      {sem.code} · {language === 'ur' ? sem.titleUr : sem.titleEn}
+                      {formatSemesterOptionLabel(sem, language)}
                     </option>
                   ))}
                 </select>

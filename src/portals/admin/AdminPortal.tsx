@@ -1238,6 +1238,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           language={language}
           mode="admin"
           currentUserUid={userProfile.uid}
+          programs={programs}
+          semesters={semesters}
+          teachers={teachersList}
+          onNavigateToSection={setActiveSection}
           onDataChanged={loadAdminData}
         />
       )}
@@ -1247,7 +1251,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           language={language}
           mode="admin"
           currentUserUid={userProfile.uid}
+          programs={programs}
           semesters={semesters}
+          teachers={teachersList}
+          onNavigateToSection={setActiveSection}
           onDataChanged={loadAdminData}
         />
       )}

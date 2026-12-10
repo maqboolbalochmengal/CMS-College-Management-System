@@ -20,6 +20,7 @@ import {
   BSProgram,
   EnrollmentRecord,
   ExamRecord,
+  formatProgramOptionLabel,
   LanguageCode,
   MarkRecord,
   StudentRecord,
@@ -321,7 +322,7 @@ export const ResultsCgpaEngineView: React.FC<ResultsCgpaEngineViewProps> = ({
               <option value="all">{t.smAllPrograms}</option>
               {programs.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.code} · {language === 'ur' ? p.nameUr : p.nameEn}
+                  {formatProgramOptionLabel(p, language)}
                 </option>
               ))}
             </select>
@@ -385,10 +386,9 @@ export const ResultsCgpaEngineView: React.FC<ResultsCgpaEngineViewProps> = ({
                           {student.rollNumber}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="font-medium text-slate-900">{student.fullName}</div>
+                          <div className="font-medium text-slate-900">{student.fullName || '—'}</div>
                           <div className="text-xs text-slate-500 tabular-nums">
-                            {t.smSemesterPrefix} {student.currentSemester}
-                            {student.batch ? ` · ${student.batch}` : ''}
+                            {t.smSemesterPrefix} {student.currentSemester} · {student.batch}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-700">
@@ -454,7 +454,9 @@ export const ResultsCgpaEngineView: React.FC<ResultsCgpaEngineViewProps> = ({
                         <p className="font-mono text-xs font-semibold text-teal-800">
                           {student.rollNumber} · {prog?.code || student.programId}
                         </p>
-                        <h3 className="text-sm font-semibold text-slate-900">{student.fullName}</h3>
+                        <h3 className="text-sm font-semibold text-slate-900">
+                          {student.fullName || '—'}
+                        </h3>
                       </div>
                       <span className={`text-xs font-semibold ${standingColor(report.standing)}`}>
                         {standingLabel(report.standing)}

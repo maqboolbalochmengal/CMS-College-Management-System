@@ -1,4 +1,4 @@
-import {ExternalLink, GraduationCap, Languages, Loader2, ShieldCheck} from 'lucide-react';
+import {ExternalLink, GraduationCap, Languages, Loader2, RotateCcw, ShieldCheck} from 'lucide-react';
 import React, {useState} from 'react';
 import {TranslationPack} from '../i18n/translations';
 import {LanguageCode} from '../types/cms';
@@ -10,6 +10,7 @@ interface AuthLoginScreenProps {
   onChangeLanguage: (lang: LanguageCode) => void;
   onSignIn: () => Promise<void>;
   onSignInRedirect: () => Promise<void>;
+  onResetSession: () => Promise<void>;
   authError: string | null;
   popupBlocked: boolean;
   isSigningIn: boolean;
@@ -23,11 +24,25 @@ export const AuthLoginScreen: React.FC<AuthLoginScreenProps> = ({
   onChangeLanguage,
   onSignIn,
   onSignInRedirect,
+  onResetSession,
   authError,
   popupBlocked,
   isSigningIn,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [sessionResetNotice, setSessionResetNotice] = useState(false);
+
+  const handleResetClick = async () => {
+    setIsResetting(true);
+    setSessionResetNotice(false);
+    try {
+      await onResetSession();
+      setSessionResetNotice(true);
+    } finally {
+      setIsResetting(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col lg:grid lg:grid-cols-12 items-stretch">
@@ -106,11 +121,14 @@ export const AuthLoginScreen: React.FC<AuthLoginScreenProps> = ({
             </div>
           )}
 
-          <div className="mt-8">
+          <div className="mt-8 space-y-3">
             <button
               type="button"
-              onClick={onSignIn}
-              disabled={isSigningIn}
+              onClick={() => {
+                setSessionResetNotice(false);
+                void onSignIn();
+              }}
+              disabled={isSigningIn || isResetting}
               aria-busy={isSigningIn}
               className="w-full inline-flex items-center justify-center gap-3 rounded-lg bg-teal-700 px-5 py-3.5 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60 transition-colors cursor-pointer"
             >
@@ -126,6 +144,28 @@ export const AuthLoginScreen: React.FC<AuthLoginScreenProps> = ({
               )}
               <span>{isSigningIn ? t.signingIn : t.signInWithGoogle}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={handleResetClick}
+              disabled={isSigningIn || isResetting}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              <RotateCcw className={`h-3.5 w-3.5 ${isResetting ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>
+                {language === 'ur'
+                  ? 'لاگ ان سیشن ری سیٹ کریں / دوسرا اکاؤنٹ منتخب کریں'
+                  : 'Reset sign-in session / Switch Google account'}
+              </span>
+            </button>
+
+            {sessionResetNotice && (
+              <p className="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded-lg px-3 py-2">
+                {language === 'ur'
+                  ? 'سیشن ری سیٹ ہو گیا ہے۔ اب گوگل سے سائن ان کریں اور اگر آپ کا ای میل نظر نہ آئے تو "Use another account" منتخب کریں۔'
+                  : 'Sign-in session reset. Click Sign in with Google, and choose "Use another account" in the Google window if your email is not listed.'}
+              </p>
+            )}
           </div>
 
           <div className="mt-6 flex items-start gap-2.5 text-xs text-slate-500 leading-relaxed">

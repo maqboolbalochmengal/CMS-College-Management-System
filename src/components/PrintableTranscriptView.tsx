@@ -14,6 +14,7 @@ import {
   CollegeSettings,
   EnrollmentRecord,
   ExamRecord,
+  formatProgramOptionLabel,
   LanguageCode,
   MarkRecord,
   StudentRecord,
@@ -247,7 +248,9 @@ export const PrintableTranscriptView: React.FC<PrintableTranscriptViewProps> = (
                   ) : (
                     filteredAdminStudents.map((stu) => (
                       <option key={stu.id} value={stu.id}>
-                        {stu.rollNumber} · {stu.fullName} ({programMap.get(stu.programId)?.code || stu.programId})
+                        {stu.rollNumber}
+                        {stu.fullName ? ` · ${stu.fullName}` : ''} (
+                        {programMap.get(stu.programId)?.code || stu.programId})
                       </option>
                     ))
                   )}
@@ -363,9 +366,7 @@ export const PrintableTranscriptView: React.FC<PrintableTranscriptViewProps> = (
               <span className="text-slate-500">{t.smProgram}: </span>
               <span className="font-semibold text-slate-900">
                 {activeProgram
-                  ? `${activeProgram.code} · ${
-                      language === 'ur' ? activeProgram.nameUr : activeProgram.nameEn
-                    }`
+                  ? formatProgramOptionLabel(activeProgram, language)
                   : activeStudent?.programId || '—'}
               </span>
             </div>

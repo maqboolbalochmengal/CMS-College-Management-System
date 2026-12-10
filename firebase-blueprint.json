@@ -159,12 +159,10 @@
         },
         "nameEn": {
           "type": "string",
-          "minLength": 2,
           "maxLength": 140
         },
         "nameUr": {
           "type": "string",
-          "minLength": 2,
           "maxLength": 140
         },
         "department": {
@@ -204,12 +202,10 @@
         },
         "titleEn": {
           "type": "string",
-          "minLength": 2,
           "maxLength": 120
         },
         "titleUr": {
           "type": "string",
-          "minLength": 2,
           "maxLength": 120
         },
         "semesterNumber": {
@@ -242,12 +238,10 @@
         },
         "titleEn": {
           "type": "string",
-          "minLength": 2,
           "maxLength": 140
         },
         "titleUr": {
           "type": "string",
-          "minLength": 2,
           "maxLength": 140
         },
         "programId": {
@@ -296,12 +290,15 @@
         },
         "fullName": {
           "type": "string",
-          "minLength": 2,
           "maxLength": 120
         },
         "fatherName": {
           "type": "string",
           "maxLength": 120
+        },
+        "gender": {
+          "type": "string",
+          "maxLength": 20
         },
         "email": {
           "type": "string",
@@ -368,7 +365,6 @@
         },
         "employeeCode": {
           "type": "string",
-          "minLength": 2,
           "maxLength": 40
         },
         "fullName": {

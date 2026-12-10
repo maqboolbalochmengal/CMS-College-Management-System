@@ -23,11 +23,11 @@ import {
 } from 'firebase/firestore';
 import {
   auth,
-  BOOTSTRAP_ADMIN_EMAIL,
   db,
   emailToInviteId,
   googleProvider,
   handleFirestoreError,
+  isBootstrapAdminEmail,
   OperationType,
 } from './client';
 import {
@@ -120,8 +120,45 @@ export function formatFirebaseAuthError(
   };
 }
 
+function clearCachedAuthStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && (k.startsWith('firebase:') || k.includes('firebaseLocalStorage'))) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+  } catch {
+    // Ignore storage access errors
+  }
+  try {
+    const sessionKeys: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i += 1) {
+      const k = window.sessionStorage.key(i);
+      if (k && (k.startsWith('firebase:') || k.includes('firebase'))) {
+        sessionKeys.push(k);
+      }
+    }
+    sessionKeys.forEach((k) => window.sessionStorage.removeItem(k));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export async function resetAuthSession(): Promise<void> {
+  try {
+    await signOut(auth);
+  } catch {
+    // Continue clearing local storage even if signOut fails offline
+  }
+  clearCachedAuthStorage();
+}
+
 export async function signOutPortal(): Promise<void> {
-  await signOut(auth);
+  await resetAuthSession();
 }
 
 export async function verifyBackendToken(firebaseUser: User): Promise<BackendSessionStatus | null> {
@@ -175,7 +212,7 @@ export async function resolveOrCreateUserProfile(
   let inviteDepartment: string | undefined;
   let matchedInviteId: string | null = null;
 
-  if (email === BOOTSTRAP_ADMIN_EMAIL && firebaseUser.emailVerified) {
+  if (isBootstrapAdminEmail(email) && firebaseUser.emailVerified) {
     assignedRole = 'admin';
     assignedStatus = 'active';
   } else if (email && firebaseUser.emailVerified) {
