@@ -208,6 +208,14 @@ export interface TranslationPack {
   tmEmptyDesc: string;
   tmNoRecordLinked: string;
   tmEditQualification: string;
+  tmSelectDepartmentPlaceholder: string;
+  tmSelectDesignationPlaceholder: string;
+  tmOtherCustomOption: string;
+  tmCustomDepartmentPlaceholder: string;
+  tmCustomDesignationPlaceholder: string;
+  tmSelectDeptDesigFirstHint: string;
+  tmBatchDefaultsHeading: string;
+  tmBatchSelectDefaultsFirstHint: string;
   // BS Programs & Semesters (Stage 2)
   pmTitle: string;
   pmSubtitle: string;
@@ -795,6 +803,14 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     tmEmptyDesc: 'Add your first faculty member to permanently store their employee code, designation, department, and portal access in Firestore.',
     tmNoRecordLinked: 'Your Google account is active, and no formal faculty record has been linked to this email yet.',
     tmEditQualification: 'Update Qualification',
+    tmSelectDepartmentPlaceholder: 'Select Department...',
+    tmSelectDesignationPlaceholder: 'Select Designation...',
+    tmOtherCustomOption: 'Other (Type custom)...',
+    tmCustomDepartmentPlaceholder: 'Type department name...',
+    tmCustomDesignationPlaceholder: 'Type designation...',
+    tmSelectDeptDesigFirstHint: 'Select Department and Designation above first to unlock the remaining teacher details.',
+    tmBatchDefaultsHeading: 'Default Department, Designation & Status (Applied to Blank Cells)',
+    tmBatchSelectDefaultsFirstHint: 'Select Department and Designation above first to unlock Excel/Word upload and paste. Filled columns in your Excel/Word file will override these defaults automatically.',
     pmTitle: 'BS Programs & Semesters',
     pmSubtitle: 'Configure 4-year Bachelor of Studies degree programs, credit hour totals, and academic semesters in Cloud Firestore.',
     pmTabPrograms: 'BS Programs',
@@ -1368,6 +1384,14 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     tmEmptyDesc: 'فائرسٹور میں ایمپلائی کوڈ، عہدہ، شعبہ اور پورٹل رسائی محفوظ کرنے کے لیے پہلا استاد شامل کریں۔',
     tmNoRecordLinked: 'آپ کا گوگل اکاؤنٹ فعال ہے، تاہم ابھی اس ای میل سے کوئی باضابطہ استاد ریکارڈ منسلک نہیں ہے۔',
     tmEditQualification: 'تعلیمی قابلیت اپ ڈیٹ کریں',
+    tmSelectDepartmentPlaceholder: 'شعبہ منتخب کریں...',
+    tmSelectDesignationPlaceholder: 'عہدہ منتخب کریں...',
+    tmOtherCustomOption: 'دیگر (خود لکھیں)...',
+    tmCustomDepartmentPlaceholder: 'شعبہ کا نام لکھیں...',
+    tmCustomDesignationPlaceholder: 'عہدہ لکھیں...',
+    tmSelectDeptDesigFirstHint: 'باقی تمام تفصیلات کھولنے کے لیے پہلے اوپر شعبہ اور عہدہ منتخب کریں۔',
+    tmBatchDefaultsHeading: 'شعبہ، عہدہ اور حیثیت کی ابتدائی ترجیحات (خالی خانوں کے لیے)',
+    tmBatchSelectDefaultsFirstHint: 'ایکسل یا ورڈ اپ لوڈ اور پیسٹ کھولنے کے لیے پہلے اوپر شعبہ اور عہدہ منتخب کریں۔ اگر آپ کی فائل میں یہ کالم پہلے سے بھرے ہوں تو فائل والا ڈیٹا خودکار طور پر لاگو ہو جائے گا۔',
     pmTitle: 'بی ایس پروگرام اور سمسٹرز',
     pmSubtitle: 'کلاؤڈ فائرسٹور میں چار سالہ بی ایس ڈگری پروگرام، کریڈٹ آورز اور تعلیمی سمسٹرز ترتیب دیں۔',
     pmTabPrograms: 'بی ایس پروگرامز',

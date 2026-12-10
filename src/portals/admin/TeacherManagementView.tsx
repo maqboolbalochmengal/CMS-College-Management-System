@@ -144,12 +144,16 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [customDepartmentMode, setCustomDepartmentMode] = useState(false);
+  const [customDesignationMode, setCustomDesignationMode] = useState(false);
 
   // Batch import state
   const [batchPasteText, setBatchPasteText] = useState('');
   const [batchRows, setBatchRows] = useState<ParsedTeacherRow[]>([]);
   const [batchDefaultDesignation, setBatchDefaultDesignation] = useState('');
   const [batchDefaultDepartment, setBatchDefaultDepartment] = useState('');
+  const [batchCustomDeptMode, setBatchCustomDeptMode] = useState(false);
+  const [batchCustomDesigMode, setBatchCustomDesigMode] = useState(false);
   const [batchDefaultStatus, setBatchDefaultStatus] = useState<TeacherStatus>('active');
   const [batchInviteToPortal, setBatchInviteToPortal] = useState(true);
   const [batchError, setBatchError] = useState<string | null>(null);
@@ -181,6 +185,14 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [programs, teachers]);
+
+  const availableDesignations = useMemo(() => {
+    const set = new Set<string>(DESIGNATION_SUGGESTIONS);
+    for (const tea of teachers) {
+      if (tea.designation.trim()) set.add(tea.designation.trim());
+    }
+    return Array.from(set);
+  }, [teachers]);
 
   const filterDepartments = useMemo(() => {
     const set = new Set<string>();
@@ -274,8 +286,15 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
     setBatchError(null);
     setInviteToPortal(true);
     setBatchInviteToPortal(true);
+    setCustomDepartmentMode(false);
+    setCustomDesignationMode(false);
+    setBatchCustomDeptMode(false);
+    setBatchCustomDesigMode(false);
     setFormState({
       ...EMPTY_FORM,
+      department: '',
+      designation: '',
+      status: 'active',
     });
     setBatchDefaultDesignation('');
     setBatchDefaultDepartment('');
@@ -290,6 +309,12 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
     setAddMode('manual');
     setFormError(null);
     setInviteToPortal(false);
+    setCustomDepartmentMode(
+      Boolean(teacher.department.trim() && !availableDepartments.includes(teacher.department)),
+    );
+    setCustomDesignationMode(
+      Boolean(teacher.designation.trim() && !availableDesignations.includes(teacher.designation)),
+    );
     setFormState({
       employeeCode: teacher.employeeCode,
       fullName: teacher.fullName,
@@ -303,8 +328,20 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
     setModalOpen(true);
   };
 
+  const isTeacherSetupSelected = Boolean(
+    formState.department.trim() && formState.designation.trim(),
+  );
+
+  const isBatchTeacherSetupSelected = Boolean(
+    batchDefaultDepartment.trim() && batchDefaultDesignation.trim(),
+  );
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isTeacherSetupSelected) {
+      setFormError(t.tmSelectDeptDesigFirstHint);
+      return;
+    }
     setSaving(true);
     setFormError(null);
     try {
@@ -421,6 +458,10 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
   );
 
   const handleSaveBatchTeachers = async () => {
+    if (!isBatchTeacherSetupSelected) {
+      setBatchError(t.tmBatchSelectDefaultsFirstHint);
+      return;
+    }
     const readyItems = evaluatedBatchRows.filter((item) => item.state === 'ready');
     if (readyItems.length === 0) {
       setBatchError(t.batchNoValidRows);
@@ -466,6 +507,9 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
   };
 
   const handleDownloadTeacherExcelTemplate = () => {
+    const sampleDesig = batchDefaultDesignation.trim() || 'Assistant Professor';
+    const sampleDept =
+      batchDefaultDepartment.trim() || programs[0]?.department || 'Computer Science';
     downloadExcelTemplate(
       'teachers_batch_template.xlsx',
       'Teachers',
@@ -482,15 +526,18 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
         'FAC-CS-001',
         'Dr. Tariq Mehmood',
         'tariq.mehmood@gmail.com',
-        'Assistant Professor',
-        programs[0]?.department || 'Computer Science',
+        sampleDesig,
+        sampleDept,
         'Ph.D. Computer Science',
-        'active',
+        batchDefaultStatus,
       ],
     );
   };
 
   const handleDownloadTeacherWordTemplate = () => {
+    const sampleDesig = batchDefaultDesignation.trim() || 'Assistant Professor';
+    const sampleDept =
+      batchDefaultDepartment.trim() || programs[0]?.department || 'Computer Science';
     downloadWordTemplate(
       'teachers_batch_template.doc',
       'Faculty Teacher Batch Import Template',
@@ -508,10 +555,10 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
         'FAC-CS-001',
         'Dr. Tariq Mehmood',
         'tariq.mehmood@gmail.com',
-        'Assistant Professor',
-        programs[0]?.department || 'Computer Science',
+        sampleDesig,
+        sampleDept,
         'Ph.D. Computer Science',
-        'active',
+        batchDefaultStatus,
       ],
     );
   };
@@ -881,37 +928,13 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
             } rounded-xl border border-slate-200 bg-white p-6 my-8 max-h-[92vh] overflow-y-auto`}
           >
             <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
-              <div className="flex flex-wrap items-center gap-4">
-                <h2 className="text-lg font-semibold text-slate-900">
-                  {editingTeacher ? t.tmEditTeacher : t.tmAddTeacher}
-                </h2>
-                {!editingTeacher && (
-                  <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-                    <button
-                      type="button"
-                      onClick={() => setAddMode('manual')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                        addMode === 'manual'
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {t.batchTabManual}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAddMode('batch')}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                        addMode === 'batch'
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {t.batchTabBulk}
-                    </button>
-                  </div>
-                )}
-              </div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                {editingTeacher
+                  ? t.tmEditTeacher
+                  : addMode === 'batch'
+                    ? t.batchTabBulk
+                    : t.tmAddTeacher}
+              </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
@@ -923,24 +946,151 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
 
             {!editingTeacher && addMode === 'batch' ? (
               <div className="mt-5 space-y-5">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700 leading-relaxed">
-                  {t.batchRequiredTeacherHint}
-                </div>
-
                 {batchError && (
                   <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
                     {batchError}
                   </div>
                 )}
 
-                <div className="grid gap-4 lg:grid-cols-12">
+                {/* Step 1: Defaults at the very top (unlocks Excel/Word upload & paste) */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                  <div className="text-xs font-semibold text-slate-800">
+                    {t.tmBatchDefaultsHeading}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-medium text-slate-700">
+                        {t.tmDepartment} *
+                      </label>
+                      <select
+                        required
+                        value={batchCustomDeptMode ? '__custom__' : batchDefaultDepartment}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === '__custom__') {
+                            setBatchCustomDeptMode(true);
+                            setBatchDefaultDepartment('');
+                          } else {
+                            setBatchCustomDeptMode(false);
+                            setBatchDefaultDepartment(val);
+                          }
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-700 focus:outline-none"
+                      >
+                        <option value="">{t.tmSelectDepartmentPlaceholder}</option>
+                        {availableDepartments.map((dept) => (
+                          <option key={dept} value={dept}>
+                            {dept}
+                          </option>
+                        ))}
+                        <option value="__custom__">{t.tmOtherCustomOption}</option>
+                      </select>
+                      {batchCustomDeptMode && (
+                        <input
+                          type="text"
+                          maxLength={FIELD_LIMITS.departmentMax}
+                          value={batchDefaultDepartment}
+                          onChange={(e) => setBatchDefaultDepartment(e.target.value)}
+                          placeholder={t.tmCustomDepartmentPlaceholder}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-700 focus:outline-none"
+                        />
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-medium text-slate-700">
+                        {t.tmDesignation} *
+                      </label>
+                      <select
+                        required
+                        value={batchCustomDesigMode ? '__custom__' : batchDefaultDesignation}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === '__custom__') {
+                            setBatchCustomDesigMode(true);
+                            setBatchDefaultDesignation('');
+                          } else {
+                            setBatchCustomDesigMode(false);
+                            setBatchDefaultDesignation(val);
+                          }
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-700 focus:outline-none"
+                      >
+                        <option value="">{t.tmSelectDesignationPlaceholder}</option>
+                        {availableDesignations.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                        <option value="__custom__">{t.tmOtherCustomOption}</option>
+                      </select>
+                      {batchCustomDesigMode && (
+                        <input
+                          type="text"
+                          maxLength={FIELD_LIMITS.designationMax}
+                          value={batchDefaultDesignation}
+                          onChange={(e) => setBatchDefaultDesignation(e.target.value)}
+                          placeholder={t.tmCustomDesignationPlaceholder}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-700 focus:outline-none"
+                        />
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1.5">
+                        {t.tmStatus}
+                      </label>
+                      <select
+                        value={batchDefaultStatus}
+                        onChange={(e) => setBatchDefaultStatus(e.target.value as TeacherStatus)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-700 focus:outline-none"
+                      >
+                        <option value="active">{t.tmStatusActive}</option>
+                        <option value="on_leave">{t.tmStatusOnLeave}</option>
+                        <option value="inactive">{t.tmStatusInactive}</option>
+                      </select>
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={batchInviteToPortal}
+                      onChange={(e) => setBatchInviteToPortal(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                    />
+                    <span>{t.tmInviteCheckbox}</span>
+                  </label>
+                </div>
+
+                {!isBatchTeacherSetupSelected ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 leading-relaxed">
+                    {t.tmBatchSelectDefaultsFirstHint}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700 leading-relaxed">
+                    {t.batchRequiredTeacherHint}
+                  </div>
+                )}
+
+                {/* Step 2: File Upload & Paste (unlocked once Department & Designation are chosen) */}
+                <div
+                  className={`grid gap-4 lg:grid-cols-12 transition-opacity ${
+                    !isBatchTeacherSetupSelected ? 'opacity-60' : ''
+                  }`}
+                >
                   <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                     <div className="text-xs font-semibold text-slate-800">
                       {t.batchUploadLabel}
                     </div>
                     <p className="text-xs text-slate-500">{t.batchUploadHint}</p>
 
-                    <label className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-medium text-teal-800 hover:bg-slate-100 cursor-pointer">
+                    <label
+                      className={`flex items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-medium ${
+                        isBatchTeacherSetupSelected
+                          ? 'text-teal-800 hover:bg-slate-100 cursor-pointer'
+                          : 'text-slate-400 cursor-not-allowed'
+                      }`}
+                    >
                       <Upload className="h-4 w-4" aria-hidden="true" />
                       <span>
                         {batchFileBusy
@@ -951,7 +1101,7 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                         type="file"
                         accept=".xlsx,.xls,.ods,.csv,.tsv,.docx,.doc,.html,.htm,.txt"
                         onChange={(e) => void handleBatchFileUpload(e)}
-                        disabled={batchFileBusy}
+                        disabled={!isBatchTeacherSetupSelected || batchFileBusy}
                         className="sr-only"
                       />
                     </label>
@@ -982,93 +1132,24 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                     </label>
                     <textarea
                       rows={4}
+                      disabled={!isBatchTeacherSetupSelected}
                       value={batchPasteText}
                       onChange={(e) => setBatchPasteText(e.target.value)}
                       placeholder={t.batchPastePlaceholder}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono text-slate-900 focus:border-teal-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                     />
                     <div className="flex justify-end">
                       <button
                         type="button"
                         onClick={handleLoadPastedText}
-                        disabled={!batchPasteText.trim()}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                        disabled={!isBatchTeacherSetupSelected || !batchPasteText.trim()}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t.batchParseBtn}</span>
                       </button>
                     </div>
                   </div>
-                </div>
-
-                {/* Optional Defaults */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                  <div className="text-xs font-semibold text-slate-800">
-                    {t.batchDefaultsHeading}
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        {t.tmDesignation}
-                      </label>
-                      <input
-                        type="text"
-                        list="faculty-designations-batch"
-                        maxLength={FIELD_LIMITS.designationMax}
-                        value={batchDefaultDesignation}
-                        onChange={(e) => setBatchDefaultDesignation(e.target.value)}
-                        placeholder="—"
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-                      />
-                      <datalist id="faculty-designations-batch">
-                        {DESIGNATION_SUGGESTIONS.map((item) => (
-                          <option key={item} value={item} />
-                        ))}
-                      </datalist>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        {t.tmDepartment}
-                      </label>
-                      <input
-                        type="text"
-                        list="faculty-departments-batch"
-                        maxLength={FIELD_LIMITS.departmentMax}
-                        value={batchDefaultDepartment}
-                        onChange={(e) => setBatchDefaultDepartment(e.target.value)}
-                        placeholder="—"
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-                      />
-                      <datalist id="faculty-departments-batch">
-                        {availableDepartments.map((dept) => (
-                          <option key={dept} value={dept} />
-                        ))}
-                      </datalist>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        {t.tmStatus}
-                      </label>
-                      <select
-                        value={batchDefaultStatus}
-                        onChange={(e) => setBatchDefaultStatus(e.target.value as TeacherStatus)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-                      >
-                        <option value="active">{t.tmStatusActive}</option>
-                        <option value="on_leave">{t.tmStatusOnLeave}</option>
-                        <option value="inactive">{t.tmStatusInactive}</option>
-                      </select>
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
-                    <input
-                      type="checkbox"
-                      checked={batchInviteToPortal}
-                      onChange={(e) => setBatchInviteToPortal(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
-                    />
-                    <span>{t.tmInviteCheckbox}</span>
-                  </label>
                 </div>
 
                 {/* Preview Table */}
@@ -1187,9 +1268,122 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                   </div>
                 )}
 
-                <p className="text-xs text-slate-500">{t.batchRequiredTeacherHint}</p>
+                {/* Step 1: Department, Designation & Status first */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-700">
+                        {t.tmDepartment} *
+                      </label>
+                      <select
+                        required
+                        value={customDepartmentMode ? '__custom__' : formState.department}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === '__custom__') {
+                            setCustomDepartmentMode(true);
+                            setFormState({...formState, department: ''});
+                          } else {
+                            setCustomDepartmentMode(false);
+                            setFormState({...formState, department: val});
+                          }
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                      >
+                        <option value="">{t.tmSelectDepartmentPlaceholder}</option>
+                        {availableDepartments.map((dept) => (
+                          <option key={dept} value={dept}>
+                            {dept}
+                          </option>
+                        ))}
+                        <option value="__custom__">{t.tmOtherCustomOption}</option>
+                      </select>
+                      {customDepartmentMode && (
+                        <input
+                          type="text"
+                          required
+                          maxLength={FIELD_LIMITS.departmentMax}
+                          value={formState.department}
+                          onChange={(e) => setFormState({...formState, department: e.target.value})}
+                          placeholder={t.tmCustomDepartmentPlaceholder}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                        />
+                      )}
+                    </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-700">
+                        {t.tmDesignation} *
+                      </label>
+                      <select
+                        required
+                        value={customDesignationMode ? '__custom__' : formState.designation}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === '__custom__') {
+                            setCustomDesignationMode(true);
+                            setFormState({...formState, designation: ''});
+                          } else {
+                            setCustomDesignationMode(false);
+                            setFormState({...formState, designation: val});
+                          }
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                      >
+                        <option value="">{t.tmSelectDesignationPlaceholder}</option>
+                        {availableDesignations.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                        <option value="__custom__">{t.tmOtherCustomOption}</option>
+                      </select>
+                      {customDesignationMode && (
+                        <input
+                          type="text"
+                          required
+                          maxLength={FIELD_LIMITS.designationMax}
+                          value={formState.designation}
+                          onChange={(e) => setFormState({...formState, designation: e.target.value})}
+                          placeholder={t.tmCustomDesignationPlaceholder}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                        />
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                        {t.tmStatus}
+                      </label>
+                      <select
+                        value={formState.status}
+                        onChange={(e) =>
+                          setFormState({...formState, status: e.target.value as TeacherStatus})
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                      >
+                        <option value="active">{t.tmStatusActive}</option>
+                        <option value="on_leave">{t.tmStatusOnLeave}</option>
+                        <option value="inactive">{t.tmStatusInactive}</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {!isTeacherSetupSelected ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                    {t.tmSelectDeptDesigFirstHint}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">{t.batchRequiredTeacherHint}</p>
+                )}
+
+                {/* Step 2: Remaining teacher details (unlocked once Department & Designation are chosen) */}
+                <div
+                  className={`grid gap-4 sm:grid-cols-2 transition-opacity ${
+                    !isTeacherSetupSelected ? 'opacity-60' : ''
+                  }`}
+                >
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       {t.tmEmployeeCode} *
@@ -1197,29 +1391,13 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                     <input
                       type="text"
                       required
+                      disabled={!isTeacherSetupSelected}
                       maxLength={FIELD_LIMITS.employeeCodeMax}
                       value={formState.employeeCode}
                       onChange={(e) => setFormState({...formState, employeeCode: e.target.value})}
                       placeholder="FAC-CS-001"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-teal-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                     />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      {t.tmStatus}
-                    </label>
-                    <select
-                      value={formState.status}
-                      onChange={(e) =>
-                        setFormState({...formState, status: e.target.value as TeacherStatus})
-                      }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-                    >
-                      <option value="active">{t.tmStatusActive}</option>
-                      <option value="on_leave">{t.tmStatusOnLeave}</option>
-                      <option value="inactive">{t.tmStatusInactive}</option>
-                    </select>
                   </div>
 
                   <div>
@@ -1229,11 +1407,12 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                     <input
                       type="text"
                       required
+                      disabled={!isTeacherSetupSelected}
                       maxLength={FIELD_LIMITS.displayNameMax}
                       value={formState.fullName}
                       onChange={(e) => setFormState({...formState, fullName: e.target.value})}
                       placeholder="Dr. Tariq Mehmood"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                     />
                   </div>
 
@@ -1243,73 +1422,40 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                     </label>
                     <input
                       type="email"
+                      disabled={!isTeacherSetupSelected}
                       maxLength={FIELD_LIMITS.emailMax}
                       value={formState.email}
                       onChange={(e) => setFormState({...formState, email: e.target.value})}
                       placeholder="faculty@gmail.com"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      {t.tmDesignation}
-                    </label>
-                    <input
-                      type="text"
-                      list="faculty-designations"
-                      maxLength={FIELD_LIMITS.designationMax}
-                      value={formState.designation}
-                      onChange={(e) => setFormState({...formState, designation: e.target.value})}
-                      placeholder="Assistant Professor"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-                    />
-                    <datalist id="faculty-designations">
-                      {DESIGNATION_SUGGESTIONS.map((item) => (
-                        <option key={item} value={item} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      {t.tmDepartment}
-                    </label>
-                    <input
-                      type="text"
-                      list="faculty-departments"
-                      maxLength={FIELD_LIMITS.departmentMax}
-                      value={formState.department}
-                      onChange={(e) => setFormState({...formState, department: e.target.value})}
-                      placeholder="Computer Science"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
-                    />
-                    <datalist id="faculty-departments">
-                      {availableDepartments.map((dept) => (
-                        <option key={dept} value={dept} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div className="sm:col-span-2">
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       {t.tmQualification}
                     </label>
                     <input
                       type="text"
+                      disabled={!isTeacherSetupSelected}
                       maxLength={FIELD_LIMITS.qualificationMax}
                       value={formState.qualification || ''}
                       onChange={(e) => setFormState({...formState, qualification: e.target.value})}
                       placeholder="Ph.D. Computer Science / MS Software Engineering"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                     />
                   </div>
                 </div>
 
                 {!editingTeacher && formState.email.trim().length >= 3 && (
-                  <label className="flex items-center gap-2.5 text-xs text-slate-700 pt-2 cursor-pointer">
+                  <label
+                    className={`flex items-center gap-2.5 text-xs text-slate-700 pt-2 ${
+                      !isTeacherSetupSelected ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                    }`}
+                  >
                     <input
                       type="checkbox"
+                      disabled={!isTeacherSetupSelected}
                       checked={inviteToPortal}
                       onChange={(e) => setInviteToPortal(e.target.checked)}
                       className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
@@ -1328,8 +1474,8 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                   </button>
                   <button
                     type="submit"
-                    disabled={saving}
-                    className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60 cursor-pointer"
+                    disabled={saving || !isTeacherSetupSelected}
+                    className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {t.tmSaveTeacher}
                   </button>
