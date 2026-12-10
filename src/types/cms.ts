@@ -1,6 +1,6 @@
 export type UserRole = 'admin' | 'teacher' | 'student' | 'pending';
 export type UserStatus = 'active' | 'pending' | 'suspended';
-export type StudentStatus = 'active' | 'probation' | 'graduated' | 'withdrawn';
+export type StudentStatus = 'active' | 'probation' | 'graduated' | 'withdrawn' | 'inactive';
 export type TeacherStatus = 'active' | 'on_leave' | 'inactive';
 export type SemesterStatus = 'upcoming' | 'active' | 'completed' | 'archived';
 export type AdmissionStatus = 'submitted' | 'under_review' | 'approved' | 'rejected' | 'enrolled';

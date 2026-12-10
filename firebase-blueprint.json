@@ -329,7 +329,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["active", "probation", "graduated", "withdrawn"]
+          "enum": ["active", "probation", "graduated", "withdrawn", "inactive"]
         },
         "createdAt": {
           "type": "string",

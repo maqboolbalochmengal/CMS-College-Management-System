@@ -148,6 +148,7 @@ export interface TranslationPack {
   smStatusProbation: string;
   smStatusGraduated: string;
   smStatusWithdrawn: string;
+  smStatusInactive: string;
   smLinked: string;
   smInvitePending: string;
   smUnlinked: string;
@@ -533,6 +534,43 @@ export interface TranslationPack {
   subAssignTeacherInline: string;
   subReassignedToast: string;
   subTitleMutualHint: string;
+  // Auto-Synced Teachers & Students Role Access Directory
+  raDirectoryTitle: string;
+  raDirectorySubtitle: string;
+  raKpiTotal: string;
+  raKpiTeachers: string;
+  raKpiStudents: string;
+  raKpiActiveInactive: string;
+  raSearchPlaceholder: string;
+  raFilterAll: string;
+  raFilterTeachers: string;
+  raFilterStudents: string;
+  raStatusAll: string;
+  raStatusActiveOnly: string;
+  raStatusInactiveOnly: string;
+  raEmptyTitle: string;
+  raEmptyDesc: string;
+  raColCode: string;
+  raColNameEmail: string;
+  raColRole: string;
+  raColDeptProgram: string;
+  raColAccessStatus: string;
+  raAccessInactive: string;
+  raAccessSignedIn: string;
+  raAccessInvited: string;
+  raAccessNotInvited: string;
+  raAccessNoEmail: string;
+  raEnableLoginBtn: string;
+  raActivateBtn: string;
+  raDeactivateBtn: string;
+  raMarkedInactiveMsg: string;
+  raMarkedActiveMsg: string;
+  raTabTeachers: string;
+  raTabStudents: string;
+  raActiveCount: string;
+  raInactiveCount: string;
+  raTeachersEmptyDesc: string;
+  raStudentsEmptyDesc: string;
 }
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
@@ -683,6 +721,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     smStatusProbation: 'Probation',
     smStatusGraduated: 'Graduated',
     smStatusWithdrawn: 'Withdrawn',
+    smStatusInactive: 'Inactive',
     smLinked: 'Linked',
     smInvitePending: 'Invited',
     smUnlinked: 'Not Linked',
@@ -1055,6 +1094,43 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     subAssignTeacherInline: 'Quick Assign / Reassign Teacher',
     subReassignedToast: 'Instructor assignment updated across course, class rosters, and exams.',
     subTitleMutualHint: 'Either English or Urdu course title is sufficient; the other field may be left blank.',
+    raDirectoryTitle: 'Auto-Synced Teachers & Students Directory',
+    raDirectorySubtitle:
+      'Every teacher and student added in Teacher Management or Student Management automatically appears here. Activate or mark any member Inactive to control portal access.',
+    raKpiTotal: 'Synced Directory',
+    raKpiTeachers: 'Teachers',
+    raKpiStudents: 'Students',
+    raKpiActiveInactive: 'Active / Inactive',
+    raSearchPlaceholder: 'Search by code, roll no, name, email, or department...',
+    raFilterAll: 'All',
+    raFilterTeachers: 'Teachers',
+    raFilterStudents: 'Students',
+    raStatusAll: 'All Access States',
+    raStatusActiveOnly: 'Active Only',
+    raStatusInactiveOnly: 'Inactive Only',
+    raEmptyTitle: 'No matching teacher or student records',
+    raEmptyDesc: 'Add teachers in Teacher Management or students in Student Management and they will appear here automatically.',
+    raColCode: 'Code / Roll No',
+    raColNameEmail: 'Name & Email',
+    raColRole: 'Portal Role',
+    raColDeptProgram: 'Department / Program',
+    raColAccessStatus: 'Access Status',
+    raAccessInactive: 'Inactive (Blocked)',
+    raAccessSignedIn: 'Active · Signed In',
+    raAccessInvited: 'Active · Invited',
+    raAccessNotInvited: 'Active · Not Invited',
+    raAccessNoEmail: 'No Email',
+    raEnableLoginBtn: 'Enable Login',
+    raActivateBtn: 'Activate',
+    raDeactivateBtn: 'Make Inactive',
+    raMarkedInactiveMsg: 'Marked Inactive across academic record, portal account, and invite.',
+    raMarkedActiveMsg: 'Activated across academic record, portal account, and invite.',
+    raTabTeachers: 'Teachers',
+    raTabStudents: 'Students',
+    raActiveCount: 'Active',
+    raInactiveCount: 'Inactive',
+    raTeachersEmptyDesc: 'Add teachers in Teacher Management and they will appear here automatically.',
+    raStudentsEmptyDesc: 'Add students in Student Management and they will appear here automatically.',
   },
   ur: {
     brandName: 'القلم بی ایس کالج',
@@ -1203,6 +1279,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     smStatusProbation: 'پروبیشن',
     smStatusGraduated: 'فارغ التحصیل',
     smStatusWithdrawn: 'خارج شدہ',
+    smStatusInactive: 'غیر فعال',
     smLinked: 'منسلک',
     smInvitePending: 'مدعو',
     smUnlinked: 'غیر منسلک',
@@ -1575,5 +1652,42 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationPack> = {
     subAssignTeacherInline: 'فوری استاد تفویض / تبدیل کریں',
     subReassignedToast: 'کورس، کلاس لسٹ اور امتحانات کے لیے استاد کی تفویض اپ ڈیٹ ہو گئی۔',
     subTitleMutualHint: 'انگریزی یا اردو میں سے کوئی ایک عنوان درج کرنا کافی ہے، دوسرا خالی چھوڑا جا سکتا ہے۔',
+    raDirectoryTitle: 'اساتذہ اور طلباء کی خودکار رسائی فہرست',
+    raDirectorySubtitle:
+      'ٹیچر ریکارڈ یا اسٹوڈنٹ ریکارڈ میں شامل ہونے والا ہر استاد اور طالب علم خودکار طور پر یہاں ظاہر ہوتا ہے۔ آپ کسی بھی رکن کو یہاں سے فعال یا غیر فعال کر سکتے ہیں۔',
+    raKpiTotal: 'کل خودکار ریکارڈز',
+    raKpiTeachers: 'اساتذہ',
+    raKpiStudents: 'طلباء',
+    raKpiActiveInactive: 'فعال / غیر فعال',
+    raSearchPlaceholder: 'کوڈ، رول نمبر، نام، ای میل یا شعبہ سے تلاش کریں...',
+    raFilterAll: 'سب',
+    raFilterTeachers: 'اساتذہ',
+    raFilterStudents: 'طلباء',
+    raStatusAll: 'تمام حیثیتیں',
+    raStatusActiveOnly: 'صرف فعال',
+    raStatusInactiveOnly: 'صرف غیر فعال',
+    raEmptyTitle: 'کوئی استاد یا طالب علم ریکارڈ نہیں ملا',
+    raEmptyDesc: 'اساتذہ یا طلباء کے ریکارڈ شامل کریں، وہ خودکار طور پر یہاں ظاہر ہو جائیں گے۔',
+    raColCode: 'کوڈ / رول نمبر',
+    raColNameEmail: 'نام اور ای میل',
+    raColRole: 'پورٹل کردار',
+    raColDeptProgram: 'شعبہ / پروگرام',
+    raColAccessStatus: 'رسائی کی صورتحال',
+    raAccessInactive: 'غیر فعال (بند)',
+    raAccessSignedIn: 'فعال · لاگ ان شدہ',
+    raAccessInvited: 'فعال · مدعو',
+    raAccessNotInvited: 'فعال · دعوت باقی',
+    raAccessNoEmail: 'ای میل نہیں',
+    raEnableLoginBtn: 'لاگ ان فعال کریں',
+    raActivateBtn: 'فعال کریں',
+    raDeactivateBtn: 'غیر فعال کریں',
+    raMarkedInactiveMsg: 'ریکارڈ، پورٹل اکاؤنٹ اور دعوت نامہ غیر فعال کر دیے گئے۔',
+    raMarkedActiveMsg: 'ریکارڈ، پورٹل اکاؤنٹ اور دعوت نامہ فعال کر دیے گئے۔',
+    raTabTeachers: 'اساتذہ (Teachers)',
+    raTabStudents: 'طلباء (Students)',
+    raActiveCount: 'فعال',
+    raInactiveCount: 'غیر فعال',
+    raTeachersEmptyDesc: 'اساتذہ کے انتظام میں استاد شامل کریں، وہ خودکار طور پر یہاں آ جائیں گے۔',
+    raStudentsEmptyDesc: 'طلباء کے انتظام میں طالب علم شامل کریں، وہ خودکار طور پر یہاں آ جائیں گے۔',
   },
 };

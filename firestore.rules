@@ -176,7 +176,7 @@ service cloud.firestore {
         && data.currentSemester is int && data.currentSemester >= 1 && data.currentSemester <= 12
         && data.batch is string && data.batch.size() <= 30
         && data.cgpa is number && data.cgpa >= 0 && data.cgpa <= 4
-        && data.status in ['active', 'probation', 'graduated', 'withdrawn']
+        && data.status in ['active', 'probation', 'graduated', 'withdrawn', 'inactive']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }

@@ -116,6 +116,7 @@ function normalizeStudentStatus(raw: string, fallback: StudentStatus): StudentSt
   if (s === 'probation' || s === 'پروبیشن') return 'probation';
   if (s === 'graduated' || s === 'فارغالتحصیل') return 'graduated';
   if (s === 'withdrawn' || s === 'خارجشدہ') return 'withdrawn';
+  if (s === 'inactive' || s === 'غیرفعال') return 'inactive';
   return fallback;
 }
 
@@ -265,6 +266,8 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
         return t.smStatusGraduated;
       case 'withdrawn':
         return t.smStatusWithdrawn;
+      case 'inactive':
+        return t.smStatusInactive;
     }
   };
 
@@ -277,6 +280,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
       case 'graduated':
         return 'text-teal-700';
       case 'withdrawn':
+      case 'inactive':
         return 'text-red-700';
     }
   };
@@ -329,13 +333,17 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
     setFormError(null);
     try {
       const cleanEmail = (formState.email || '').trim().toLowerCase();
+      const previousEmail = (editingStudent?.email || '').trim().toLowerCase();
+      const emailChanged = Boolean(editingStudent && cleanEmail !== previousEmail);
       const matchedUser = cleanEmail ? userByEmailMap.get(cleanEmail) : undefined;
       const payload: StudentInput = {
         ...formState,
-        userUid: formState.userUid || matchedUser?.uid || '',
+        userUid: emailChanged ? matchedUser?.uid || '' : formState.userUid || matchedUser?.uid || '',
       };
       if (editingStudent) {
-        await updateStudent(editingStudent.id, payload);
+        await updateStudent(editingStudent.id, payload, adminUid, {
+          inviteToPortal: payload.status !== 'inactive' && payload.status !== 'withdrawn' && inviteToPortal,
+        });
       } else {
         await createStudent(adminUid, payload, {inviteToPortal});
       }
@@ -729,6 +737,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
             <option value="probation">{t.smStatusProbation}</option>
             <option value="graduated">{t.smStatusGraduated}</option>
             <option value="withdrawn">{t.smStatusWithdrawn}</option>
+            <option value="inactive">{t.smStatusInactive}</option>
           </select>
         </div>
       </div>
@@ -1166,6 +1175,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                         <option value="probation">{t.smStatusProbation}</option>
                         <option value="graduated">{t.smStatusGraduated}</option>
                         <option value="withdrawn">{t.smStatusWithdrawn}</option>
+                        <option value="inactive">{t.smStatusInactive}</option>
                       </select>
                     </div>
                   </div>
@@ -1468,6 +1478,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                         <option value="probation">{t.smStatusProbation}</option>
                         <option value="graduated">{t.smStatusGraduated}</option>
                         <option value="withdrawn">{t.smStatusWithdrawn}</option>
+                        <option value="inactive">{t.smStatusInactive}</option>
                       </select>
                     </div>
                   </div>

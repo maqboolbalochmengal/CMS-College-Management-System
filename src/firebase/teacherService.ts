@@ -13,7 +13,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import {createRoleInvite} from './authService';
+import {syncPortalAccessForRecord} from './authService';
 import {db, handleFirestoreError, OperationType} from './client';
 import {FIELD_LIMITS, TeacherRecord, TeacherStatus, VALID_ID_REGEX} from '../types/cms';
 
@@ -69,7 +69,7 @@ function sanitizeTeacherPayload(input: TeacherInput) {
 
 export async function listTeachers(): Promise<TeacherRecord[]> {
   try {
-    const q = query(collection(db, 'teachers'), orderBy('employeeCode'), limit(250));
+    const q = query(collection(db, 'teachers'), orderBy('employeeCode'), limit(500));
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({
       id: d.id,
@@ -132,16 +132,26 @@ export async function createTeacher(
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 
-  if (options?.inviteToPortal && !clean.userUid && clean.email.length >= 3) {
+  if (clean.email.length >= 3 || clean.userUid) {
     try {
-      await createRoleInvite(adminUid, {
-        email: clean.email,
-        fullName: clean.fullName,
+      const matchedUid = await syncPortalAccessForRecord(adminUid, {
         role: 'teacher',
-        department: clean.department || undefined,
+        recordId: teacherId,
+        fullName: clean.fullName,
+        email: clean.email,
+        department: clean.department,
+        userUid: clean.userUid,
+        isInactive: clean.status === 'inactive',
+        createInviteIfMissing: Boolean(options?.inviteToPortal),
       });
+      if (matchedUid && matchedUid !== clean.userUid) {
+        await updateDoc(doc(db, 'teachers', teacherId), {
+          userUid: matchedUid,
+          updatedAt: serverTimestamp(),
+        });
+      }
     } catch {
-      // Non-blocking if invite already exists or failed
+      // Non-blocking if access sync fails on optional metadata
     }
   }
 
@@ -160,7 +170,7 @@ export async function batchCreateTeachers(
   const seenCodes = new Set<string>(
     Array.from(options?.existingEmployeeCodes || []).map((c) => c.trim().toLowerCase()),
   );
-  const sanitizedItems: Array<ReturnType<typeof sanitizeTeacherPayload>> = [];
+  const preparedItems: Array<{teacherId: string; item: ReturnType<typeof sanitizeTeacherPayload>}> = [];
   let skippedCount = 0;
 
   for (const raw of inputs) {
@@ -171,19 +181,21 @@ export async function batchCreateTeachers(
       continue;
     }
     seenCodes.add(codeKey);
-    sanitizedItems.push(clean);
+    preparedItems.push({
+      teacherId: buildTeacherDocId(clean.employeeCode),
+      item: clean,
+    });
   }
 
-  if (sanitizedItems.length === 0) {
+  if (preparedItems.length === 0) {
     return {createdCount: 0, skippedCount};
   }
 
   const chunkSize = 200;
-  for (let i = 0; i < sanitizedItems.length; i += chunkSize) {
-    const chunk = sanitizedItems.slice(i, i + chunkSize);
+  for (let i = 0; i < preparedItems.length; i += chunkSize) {
+    const chunk = preparedItems.slice(i, i + chunkSize);
     const batch = writeBatch(db);
-    for (const item of chunk) {
-      const teacherId = buildTeacherDocId(item.employeeCode);
+    for (const {teacherId, item} of chunk) {
       batch.set(doc(db, 'teachers', teacherId), {
         employeeCode: item.employeeCode,
         fullName: item.fullName,
@@ -204,34 +216,54 @@ export async function batchCreateTeachers(
     }
   }
 
-  if (options?.inviteToPortal) {
-    const existingEmails = new Set<string>(
-      Array.from(options.existingInviteEmails || []).map((e) => e.trim().toLowerCase()),
-    );
-    for (const item of sanitizedItems) {
-      if (!item.userUid && item.email.length >= 3 && !existingEmails.has(item.email)) {
+  const existingEmails = new Set<string>(
+    Array.from(options?.existingInviteEmails || []).map((e) => e.trim().toLowerCase()),
+  );
+  for (const {teacherId, item} of preparedItems) {
+    if (item.email.length >= 3 || item.userUid) {
+      const shouldCreateInvite = Boolean(
+        options?.inviteToPortal &&
+          item.email.length >= 3 &&
+          !existingEmails.has(item.email),
+      );
+      if (item.email.length >= 3) {
         existingEmails.add(item.email);
-        try {
-          await createRoleInvite(adminUid, {
-            email: item.email,
-            fullName: item.fullName,
-            role: 'teacher',
-            department: item.department || undefined,
+      }
+      try {
+        const matchedUid = await syncPortalAccessForRecord(adminUid, {
+          role: 'teacher',
+          recordId: teacherId,
+          fullName: item.fullName,
+          email: item.email,
+          department: item.department,
+          userUid: item.userUid,
+          isInactive: item.status === 'inactive',
+          createInviteIfMissing: shouldCreateInvite,
+        });
+        if (matchedUid && matchedUid !== item.userUid) {
+          await updateDoc(doc(db, 'teachers', teacherId), {
+            userUid: matchedUid,
+            updatedAt: serverTimestamp(),
           });
-        } catch {
-          // Non-blocking per-row invite
         }
+      } catch {
+        // Non-blocking per-row sync
       }
     }
   }
 
   return {
-    createdCount: sanitizedItems.length,
+    createdCount: preparedItems.length,
     skippedCount,
   };
 }
 
-export async function updateTeacher(teacherId: string, input: TeacherInput): Promise<void> {
+export async function updateTeacher(
+  teacherId: string,
+  input: TeacherInput,
+  adminUid?: string,
+  options?: {inviteToPortal?: boolean},
+): Promise<void> {
   if (!VALID_ID_REGEX.test(teacherId)) {
     throw new Error('Invalid teacher record ID.');
   }
@@ -248,6 +280,69 @@ export async function updateTeacher(teacherId: string, input: TeacherInput): Pro
       qualification: clean.qualification ? clean.qualification : deleteField(),
       status: clean.status,
       userUid: clean.userUid ? clean.userUid : deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+
+  if (adminUid && (clean.email.length >= 3 || clean.userUid)) {
+    try {
+      const matchedUid = await syncPortalAccessForRecord(adminUid, {
+        role: 'teacher',
+        recordId: teacherId,
+        fullName: clean.fullName,
+        email: clean.email,
+        department: clean.department,
+        userUid: clean.userUid,
+        isInactive: clean.status === 'inactive',
+        createInviteIfMissing: Boolean(options?.inviteToPortal),
+      });
+      if (matchedUid && matchedUid !== clean.userUid) {
+        await updateDoc(doc(db, 'teachers', teacherId), {
+          userUid: matchedUid,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch {
+      // Non-blocking access sync
+    }
+  }
+}
+
+export async function setTeacherStatusAndSync(
+  adminUid: string,
+  teacher: TeacherRecord,
+  nextStatus: TeacherStatus,
+  createInviteIfActivating = true,
+): Promise<void> {
+  if (!VALID_ID_REGEX.test(teacher.id)) {
+    throw new Error('Invalid teacher record ID.');
+  }
+  const path = `teachers/${teacher.id}`;
+  const isInactive = nextStatus === 'inactive';
+  let matchedUid = teacher.userUid || '';
+
+  if (teacher.email.trim().length >= 3 || matchedUid) {
+    const syncedUid = await syncPortalAccessForRecord(adminUid, {
+      role: 'teacher',
+      recordId: teacher.id,
+      fullName: teacher.fullName,
+      email: teacher.email,
+      department: teacher.department,
+      userUid: matchedUid,
+      isInactive,
+      createInviteIfMissing: !isInactive && createInviteIfActivating,
+    });
+    if (syncedUid) {
+      matchedUid = syncedUid;
+    }
+  }
+
+  try {
+    await updateDoc(doc(db, 'teachers', teacher.id), {
+      status: nextStatus,
+      ...(matchedUid ? {userUid: matchedUid} : {}),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

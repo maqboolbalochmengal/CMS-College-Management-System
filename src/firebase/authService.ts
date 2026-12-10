@@ -41,6 +41,7 @@ import {
   UserProfile,
   UserRole,
   UserStatus,
+  VALID_ID_REGEX,
 } from '../types/cms';
 
 export interface BackendSessionStatus {
@@ -295,7 +296,7 @@ export async function saveCollegeSettings(
 
 export async function listAllUsers(): Promise<UserProfile[]> {
   try {
-    const q = query(collection(db, 'users'), orderBy('email'), limit(50));
+    const q = query(collection(db, 'users'), orderBy('email'), limit(500));
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as UserProfile);
   } catch (error) {
@@ -308,6 +309,7 @@ export async function adminUpdateUserRole(
   role: UserRole,
   status: UserStatus,
   department?: string,
+  linkedRecordId?: string,
 ): Promise<void> {
   const path = `users/${targetUid}`;
   const payload: Record<string, unknown> = {
@@ -318,6 +320,9 @@ export async function adminUpdateUserRole(
   if (typeof department === 'string') {
     payload.department = department.trim().slice(0, FIELD_LIMITS.departmentMax);
   }
+  if (typeof linkedRecordId === 'string' && linkedRecordId.trim().length > 0) {
+    payload.linkedRecordId = linkedRecordId.trim().slice(0, FIELD_LIMITS.uidMax);
+  }
   try {
     await updateDoc(doc(db, 'users', targetUid), payload);
   } catch (error) {
@@ -327,7 +332,7 @@ export async function adminUpdateUserRole(
 
 export async function listRoleInvites(): Promise<RoleInvite[]> {
   try {
-    const q = query(collection(db, 'roleInvites'), limit(50));
+    const q = query(collection(db, 'roleInvites'), limit(500));
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as RoleInvite);
   } catch (error) {
@@ -411,6 +416,116 @@ export async function revokeRoleInvite(inviteId: string): Promise<void> {
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
+}
+
+export interface SyncPortalAccessParams {
+  role: 'teacher' | 'student';
+  recordId: string;
+  fullName: string;
+  email: string;
+  department?: string;
+  userUid?: string;
+  isInactive: boolean;
+  createInviteIfMissing?: boolean;
+}
+
+export async function syncPortalAccessForRecord(
+  adminUid: string,
+  params: SyncPortalAccessParams,
+): Promise<string | undefined> {
+  const cleanEmail = (params.email || '').trim().toLowerCase().slice(0, FIELD_LIMITS.emailMax);
+  const cleanName = (params.fullName || '').trim().slice(0, FIELD_LIMITS.displayNameMax);
+  const cleanDept = (params.department || '').trim().slice(0, FIELD_LIMITS.departmentMax);
+  const candidateUid = (params.userUid || '').trim().slice(0, FIELD_LIMITS.uidMax);
+
+  let matchedUser: UserProfile | null = null;
+
+  if (candidateUid && VALID_ID_REGEX.test(candidateUid)) {
+    try {
+      const snap = await getDoc(doc(db, 'users', candidateUid));
+      if (snap.exists()) {
+        matchedUser = snap.data() as UserProfile;
+      }
+    } catch {
+      // Non-blocking lookup
+    }
+  }
+
+  if (!matchedUser && cleanEmail.length >= 3) {
+    try {
+      const q = query(collection(db, 'users'), where('email', '==', cleanEmail), limit(1));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        matchedUser = snap.docs[0].data() as UserProfile;
+      }
+    } catch {
+      // Non-blocking lookup
+    }
+  }
+
+  const matchedUid = matchedUser?.uid;
+
+  if (matchedUser && matchedUser.role !== 'admin' && matchedUser.uid !== adminUid) {
+    const nextUserRole: UserRole = params.role;
+    const nextUserStatus: UserStatus = params.isInactive ? 'suspended' : 'active';
+    const userUpdates: Record<string, unknown> = {
+      role: nextUserRole,
+      status: nextUserStatus,
+      linkedRecordId: params.recordId.slice(0, FIELD_LIMITS.uidMax),
+      updatedAt: serverTimestamp(),
+    };
+    if (cleanDept) {
+      userUpdates.department = cleanDept;
+    }
+    try {
+      await updateDoc(doc(db, 'users', matchedUser.uid), userUpdates);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `users/${matchedUser.uid}`);
+    }
+  }
+
+  if (cleanEmail.length >= 3 && cleanName.length >= 1) {
+    const inviteId = emailToInviteId(cleanEmail);
+    const inviteRef = doc(db, 'roleInvites', inviteId);
+    const path = `roleInvites/${inviteId}`;
+    try {
+      const inviteSnap = await getDoc(inviteRef);
+      if (inviteSnap.exists()) {
+        const existingInvite = inviteSnap.data() as RoleInvite;
+        if (existingInvite.role !== 'admin') {
+          const nextInviteStatus: RoleInvite['status'] = params.isInactive
+            ? 'revoked'
+            : matchedUid
+              ? 'claimed'
+              : 'pending';
+          await updateDoc(inviteRef, {
+            fullName: cleanName,
+            role: params.role,
+            ...(cleanDept ? {department: cleanDept} : {}),
+            status: nextInviteStatus,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } else if (params.createInviteIfMissing && !params.isInactive) {
+        const nextInviteStatus: RoleInvite['status'] = matchedUid ? 'claimed' : 'pending';
+        await setDoc(inviteRef, {
+          inviteId,
+          email: cleanEmail,
+          fullName: cleanName,
+          role: params.role,
+          ...(cleanDept ? {department: cleanDept} : {}),
+          status: nextInviteStatus,
+          createdBy: adminUid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  }
+
+  return matchedUid;
 }
 
 export async function listActivePrograms(isAdminUser: boolean): Promise<BSProgram[]> {

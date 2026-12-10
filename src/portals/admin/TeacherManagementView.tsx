@@ -309,13 +309,17 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
     setFormError(null);
     try {
       const cleanEmail = (formState.email || '').trim().toLowerCase();
+      const previousEmail = (editingTeacher?.email || '').trim().toLowerCase();
+      const emailChanged = Boolean(editingTeacher && cleanEmail !== previousEmail);
       const matchedUser = cleanEmail ? userByEmailMap.get(cleanEmail) : undefined;
       const payload: TeacherInput = {
         ...formState,
-        userUid: formState.userUid || matchedUser?.uid || '',
+        userUid: emailChanged ? matchedUser?.uid || '' : formState.userUid || matchedUser?.uid || '',
       };
       if (editingTeacher) {
-        await updateTeacher(editingTeacher.id, payload);
+        await updateTeacher(editingTeacher.id, payload, adminUid, {
+          inviteToPortal: payload.status !== 'inactive' && inviteToPortal,
+        });
       } else {
         await createTeacher(adminUid, payload, {inviteToPortal});
       }
