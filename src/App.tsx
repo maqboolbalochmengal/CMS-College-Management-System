@@ -31,8 +31,12 @@ function PortalRouter() {
   const [collegeSettings, setCollegeSettings] = useState<CollegeSettings | null>(null);
   const [backendSession, setBackendSession] = useState<BackendSessionStatus | null>(null);
   const [language, setLanguage] = useState<LanguageCode>(() => {
-    const saved = localStorage.getItem('alqalam_lang');
-    return saved === 'ur' ? 'ur' : 'en';
+    try {
+      const saved = localStorage.getItem('alqalam_lang');
+      return saved === 'ur' ? 'ur' : 'en';
+    } catch {
+      return 'en';
+    }
   });
   const [portalPreviewMode, setPortalPreviewMode] = useState<PortalViewMode>('admin');
   const [isSigningIn, setIsSigningIn] = useState(false);
@@ -48,7 +52,11 @@ function PortalRouter() {
     languageRef.current = language;
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ur' ? 'rtl' : 'ltr';
-    localStorage.setItem('alqalam_lang', language);
+    try {
+      localStorage.setItem('alqalam_lang', language);
+    } catch {
+      // Ignore storage access errors in restricted iframe contexts
+    }
   }, [language]);
 
   useEffect(() => {
@@ -65,7 +73,7 @@ function PortalRouter() {
     try {
       const [profile, settings, serverVerification] = await Promise.all([
         resolveOrCreateUserProfile(user, preferredLang),
-        fetchCollegeSettings(),
+        fetchCollegeSettings().catch(() => null),
         verifyBackendToken(user),
       ]);
       setUserProfile(profile);
@@ -89,27 +97,49 @@ function PortalRouter() {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      if (!user) {
-        setUserProfile(null);
-        setCollegeSettings(null);
-        setBackendSession(null);
-        setIsLoadingProfile(false);
+    let settled = false;
+    const fallbackTimer = window.setTimeout(() => {
+      if (!settled) {
         setAuthReady(true);
-        return;
       }
-      void loadAuthenticatedContext(user, languageRef.current)
-        .catch((err) => {
-          const formatted = formatFirebaseAuthError(err, languageRef.current);
-          setAuthError(formatted.message);
-          setPopupBlocked(formatted.isPopupBlocked);
-        })
-        .finally(() => {
+    }, 4000);
+
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => {
+        settled = true;
+        window.clearTimeout(fallbackTimer);
+        setFirebaseUser(user);
+        if (!user) {
+          setUserProfile(null);
+          setCollegeSettings(null);
+          setBackendSession(null);
+          setIsLoadingProfile(false);
           setAuthReady(true);
-        });
-    });
-    return unsubscribe;
+          return;
+        }
+        void loadAuthenticatedContext(user, languageRef.current)
+          .catch((err) => {
+            const formatted = formatFirebaseAuthError(err, languageRef.current);
+            setAuthError(formatted.message);
+            setPopupBlocked(formatted.isPopupBlocked);
+          })
+          .finally(() => {
+            setAuthReady(true);
+          });
+      },
+      (err) => {
+        settled = true;
+        window.clearTimeout(fallbackTimer);
+        const formatted = formatFirebaseAuthError(err, languageRef.current);
+        setAuthError(formatted.message);
+        setAuthReady(true);
+      },
+    );
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      unsubscribe();
+    };
   }, [loadAuthenticatedContext]);
 
   const handleLanguageChange = (nextLang: LanguageCode) => {
